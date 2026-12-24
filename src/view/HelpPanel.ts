@@ -1,17 +1,18 @@
 import Phaser from 'phaser'
 import type { Color, RulesConfig } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
+import { createButton } from './button.ts'
 import {
   addSlab, addText, COLORS, CUSTOMER_SHADOW, drawJoints, drawPanel, drawShadow, drawSlotFrame, drawTrail, JOINTS,
 } from './draw.ts'
 import { bikeFrame, customerFrame, HAND_PRESS_FRAME, HOLD_FRAMES, MARK_FRAME } from './frames.ts'
 import { GROUND_Y } from './ground.ts'
 import { createHand, RING_OFFSET } from './GuideView.ts'
-import { createButton } from './HudView.ts'
-import { isIntended, LEVEL_GUARD_MS, PANEL_GUARD_MS } from './input.ts'
+import { isIntended, PANEL_GUARD_MS } from './input.ts'
 import { cellCenter, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { helpPages, TEXT } from './messages.ts'
+import { Popup } from './Popup.ts'
 
 const PANEL = { width: 320, height: 244 }
 const PADDING = 10
@@ -39,47 +40,34 @@ type GameObject = Phaser.GameObjects.GameObject
 export class HelpPanel {
   private readonly scene: Phaser.Scene
   private readonly config: RulesConfig
-  /**
-   * Over all of the canvas and below the panel: nothing behind gets a touch while it is on. It is never drawn again,
-   * because Phaser lets touches through a new one until the next frame.
-   */
-  private readonly cover: Phaser.GameObjects.Zone
-  /** Everything the player sees. */
-  private readonly content: Phaser.GameObjects.Container
+  private readonly popup: Popup
   private page = 0
-  /** Null while there is no panel. */
-  private openedAt: number | null = null
   private pageShownAt = 0
 
   constructor(scene: Phaser.Scene, config: RulesConfig) {
     this.scene = scene
     this.config = config
-    this.cover = scene.add.zone(0, 0, 1, 1).setOrigin(0).setInteractive()
-    this.cover.input!.enabled = false
-    this.content = scene.add.container()
-    scene.add.container(0, 0, [this.cover, this.content])
+    this.popup = new Popup(scene)
   }
 
-  /** Keeps touches from everything behind: while the panel is open, and for a moment after, against double taps. */
   get blocksTouches(): boolean {
-    return this.cover.input!.enabled
+    return this.popup.blocksTouches
   }
 
   /** Always starts at the first page. */
   open(layout: Layout): void {
-    this.scene.tweens.killTweensOf(this.cover)
-    this.cover.input!.enabled = true
-    this.openedAt = this.pageShownAt = performance.now()
+    this.popup.open()
+    this.pageShownAt = performance.now()
     this.page = 0
     this.redraw(layout)
   }
 
   /** Draws the page the player is on again, for example after a resize. Draws nothing while the panel is closed. */
   redraw(layout: Layout): void {
-    const { openedAt, pageShownAt, scene } = this
-    this.cover.setSize(scene.scale.width, scene.scale.height)
+    const { pageShownAt, popup, scene } = this
+    const { content, openedAt } = popup
+    popup.clear()
     if (openedAt === null) return
-    this.content.removeAll(true)
 
     const { slots, bar } = layout
     const areaTop = slots.y + slots.height
@@ -101,32 +89,22 @@ export class HelpPanel {
     const title = addText(scene, 0, top + TITLE_Y, TEXT.help, { bold: true })
     title.x = centerX - Math.floor(title.width / 2)
     const words = addText(scene, box.x, top + WORDS_Y, pages[this.page], { maxWidth: innerWidth })
-    this.content.add([panel, title, words, ...this.createPicture(box)])
+    content.add([panel, title, words, ...this.createPicture(box)])
 
     const isLast = this.page === pages.length - 1
     const buttons = [
       // A double tap on the button of the page before must not close the last one unread.
       isLast
-        ? { label: TEXT.play, since: pageShownAt, onTap: () => this.close() }
+        ? { label: TEXT.play, since: pageShownAt, onTap: () => popup.close() }
         : { label: TEXT.nextPage, since: openedAt, onTap: () => this.turnPage(layout) },
-      { label: TEXT.close, since: openedAt, onTap: () => this.close() },
+      { label: TEXT.close, since: openedAt, onTap: () => popup.close() },
     ]
     buttons.forEach(({ label, since, onTap }, index) => {
       const button = createButton(scene, label, BUTTONS, (downTime) => {
         if (isIntended(downTime, since, PANEL_GUARD_MS)) onTap()
       }, index === 0 ? 'main' : 'quiet')
       const side = index === 0 ? -1 : 1
-      this.content.add(button.setPosition(centerX + side * (BUTTONS.width + BUTTONS.gap) / 2, top + BUTTONS.y))
-    })
-  }
-
-  close(): void {
-    this.content.removeAll(true)
-    this.openedAt = null
-    this.scene.tweens.add({
-      // Stays where it is: only the time matters.
-      targets: this.cover, x: 0, duration: LEVEL_GUARD_MS,
-      onComplete: () => { this.cover.input!.enabled = false },
+      content.add(button.setPosition(centerX + side * (BUTTONS.width + BUTTONS.gap) / 2, top + BUTTONS.y))
     })
   }
 

@@ -1,6 +1,8 @@
 import type { GameEvent } from './GameSession.ts'
 
 const STORAGE_KEY = 'do-ca-dan:log'
+/** Only the latest are stored: a log that fills the storage would also keep progress from being saved. */
+export const MAX_RECORDS = 4_000
 
 type LogStorage = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -19,7 +21,8 @@ export function createEventLog(
       if (!storage) return
       try {
         // If reading fails, nothing is written: that would replace records that are only out of reach.
-        storage.setItem(STORAGE_KEY, JSON.stringify([...readRecords(storage), ...unsaved]))
+        const records = [...readRecords(storage), ...unsaved].slice(-MAX_RECORDS)
+        storage.setItem(STORAGE_KEY, JSON.stringify(records))
         unsaved.length = 0
       } catch {
         // Storage is full or blocked. The next append tries again.

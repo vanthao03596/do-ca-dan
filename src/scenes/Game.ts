@@ -14,6 +14,7 @@ import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
 import type { Hint } from '../session/GameSession.ts'
+import { createProgressStore, levelTiles } from '../session/progress.ts'
 import { loadSettings, saveSettings } from '../session/settings.ts'
 import type { Settings } from '../session/settings.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
@@ -21,17 +22,19 @@ import { animateOutcome } from '../view/animateOutcome.ts'
 import { Backdrop } from '../view/Backdrop.ts'
 import { BIKE_LENGTH } from '../view/BikeView.ts'
 import { BoardView } from '../view/BoardView.ts'
+import { DROP_TOUCHES_EVENT } from '../view/button.ts'
 import { PANEL_EDGE } from '../view/draw.ts'
 import { Feedback } from '../view/Feedback.ts'
 import { GuideView } from '../view/GuideView.ts'
 import type { GuideTarget } from '../view/GuideView.ts'
 import { HelpPanel } from '../view/HelpPanel.ts'
-import { DROP_TOUCHES_EVENT, HudView } from '../view/HudView.ts'
+import { HudView } from '../view/HudView.ts'
 import {
   carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
 } from '../view/input.ts'
 import { computeLayout, customerSpot, slotCenter } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
+import { LevelPanel } from '../view/LevelPanel.ts'
 import { lossMessage, TEXT } from '../view/messages.ts'
 import { Overlay } from '../view/Overlay.ts'
 
@@ -45,13 +48,14 @@ const EXPORT_URL_MS = 60_000
 
 const { config, levels } = parseLevels(levelData)
 const { search } = window.location
-const { levelIndex: startLevelIndex, showLog, player } = parseStartParams(search, levels.length)
+const { levelIndex: requestedIndex, showLog, player } = parseStartParams(search, levels.length)
+const localStore = openStorage('localStorage')
+const store = createProgressStore(localStore, player)
 // Lasts as long as the tab, so that a reload goes on where the player was.
 const visitStorage = openStorage('sessionStorage')
 const start = loadVisit(visitStorage, search, levels.length)
-  ?? { session: createSessionId(), levelIndex: startLevelIndex, attempt: 1 }
+  ?? { session: createSessionId(), levelIndex: requestedIndex ?? currentLevelIndex(), attempt: 1 }
 
-const localStore = openStorage('localStorage')
 const settings = loadSettings(localStore)
 
 // One log and one queue for the page: a scene restart must neither lose nor repeat events.
@@ -81,6 +85,7 @@ export class Game extends Phaser.Scene {
   private guide!: GuideView
   private overlay!: Overlay
   private help!: HelpPanel
+  private levelPanel!: LevelPanel
   private feedback!: Feedback
   private levelIndex!: number
   private attempt!: number
@@ -127,7 +132,9 @@ export class Game extends Phaser.Scene {
       onHelp: (downTime) => {
         if (this.isLevelReady(downTime)) this.openHelp()
       },
-      onExportLog: showLog ? exportLog : null,
+      onLevels: (downTime) => {
+        if (this.isLevelReady(downTime)) this.openLevels()
+      },
       settings,
       onToggle: (key) => this.toggle(key),
       canVibrate: this.feedback.canVibrate,
@@ -139,6 +146,10 @@ export class Game extends Phaser.Scene {
     this.guide = new GuideView(this, config, wordsLayer, () => this.feedback.play('talk'))
     this.overlay = new Overlay(this)
     this.help = new HelpPanel(this, config)
+    this.levelPanel = new LevelPanel(this, {
+      onPick: (levelId) => this.pick(levelId),
+      onExportLog: showLog ? exportLog : null,
+    })
     this.startLevel(start.levelIndex, start.attempt)
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this)
@@ -169,8 +180,14 @@ export class Game extends Phaser.Scene {
       defer: deferred.defer,
     })
     this.guide.forget()
-    saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    this.goOnWith(levelIndex, attempt)
     this.showSession()
+  }
+
+  /** Stores where the player comes back to. Attempt 0 is a level that is not started yet. */
+  private goOnWith(levelIndex: number, attempt: number): void {
+    saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    store.setCurrent(levels[levelIndex].id)
   }
 
   /** Draws the session as it is now, in place of whatever was on screen. */
@@ -197,12 +214,38 @@ export class Game extends Phaser.Scene {
     if (this.session.rewind()) this.showSession()
   }
 
-  /** Nothing goes on behind the panel, and no finger that is down now does anything when it lifts. */
+  private pick(levelId: number): void {
+    const levelIndex = levels.findIndex(({ id }) => id === levelId)
+    // The player goes on with the level on screen: closing the panel is all it takes.
+    if (levelIndex === this.levelIndex && this.session.status.kind === 'playing') return
+    this.session.logPick(levelId)
+    this.startLevel(levelIndex, 1)
+  }
+
   private openHelp(): void {
+    if (this.isPanelUp) return
     this.session.logHelp()
+    this.settleForPanel()
+    this.help.open(this.layout)
+  }
+
+  private openLevels(): void {
+    if (this.isPanelUp) return
+    this.settleForPanel()
+    const tiles = levelTiles(levels.map(({ id }) => id), store.progress)
+    // Not `current` of the store: that is the next level after a win, or one that another tab started.
+    this.levelPanel.open(this.layout, tiles, levels[this.levelIndex].id)
+  }
+
+  /** A panel is open, or closed a moment ago. */
+  private get isPanelUp(): boolean {
+    return this.help.blocksTouches || this.levelPanel.blocksTouches
+  }
+
+  /** Nothing goes on behind a panel, and no finger that is down now does anything when it lifts. */
+  private settleForPanel(): void {
     this.redraw()
     this.events.emit(DROP_TOUCHES_EVENT)
-    this.help.open(this.layout)
   }
 
   private toggle(key: keyof Settings): void {
@@ -235,7 +278,7 @@ export class Game extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     // Only a mouse can still have a press here, when a second button goes down.
     this.releasePresses([pointer.id])
-    if (this.help.blocksTouches || this.session.status.kind !== 'playing') return
+    if (this.isPanelUp || this.session.status.kind !== 'playing') return
     if (!this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
     if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
@@ -290,6 +333,13 @@ export class Game extends Phaser.Scene {
     const result = this.session.tap(carId)
     // Nothing happened, so an animation that is running goes on.
     if (!result) return
+    // At once: the player may close the page while the last car still drives.
+    const { stars } = this.session
+    if (stars !== null) {
+      store.win(levels[this.levelIndex].id, stars)
+      // After the last level the player stays there, and a reload is its next attempt.
+      if (this.levelIndex < levels.length - 1) this.goOnWith(this.levelIndex + 1, 0)
+    }
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
     // Nothing to say while the losing car drives, neither the words nor praise for the move before.
@@ -374,7 +424,7 @@ export class Game extends Phaser.Scene {
       title: isLastLevel ? TEXT.lastWon : TEXT.won(levels[this.levelIndex].id),
       stars: stars ?? undefined,
       buttons: isLastLevel
-        ? [{ label: TEXT.fromFirst, onTap: () => this.startLevel(0, 1) }]
+        ? [{ label: TEXT.levels, onTap: () => this.openLevels() }]
         : [{ label: TEXT.next, onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
     })
   }
@@ -386,6 +436,7 @@ export class Game extends Phaser.Scene {
 
     this.redraw()
     this.help.redraw(this.layout)
+    this.levelPanel.redraw(this.layout)
   }
 
   /** Draws the latest state in place of any animation or preview. A result panel or a hint that is up stays up. */
@@ -406,6 +457,12 @@ export class Game extends Phaser.Scene {
     this.board.render(state, this.layout)
     this.hud.render(state, this.layout, id)
   }
+}
+
+/** The level to go on with after the last visit in any tab, or the first when there is none or it no longer exists. */
+function currentLevelIndex(): number {
+  const { current } = store.progress
+  return Math.max(0, levels.findIndex(({ id }) => id === current))
 }
 
 /** Plain page text: the pixel font may be what is missing. */

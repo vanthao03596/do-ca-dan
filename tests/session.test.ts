@@ -188,7 +188,7 @@ test.each(game.levels.filter((l) => l.guide).map((l) => l.id))('following every 
   expect(followed).toBeGreaterThan(0)
 })
 
-test.each([3, 4, 5])('level %i has no guide (M-04)', (id) => {
+test.each([3, 20, 50])('level %i has no guide (M-04)', (id) => {
   expect(play(id, []).session.hint).toBeNull()
 })
 
@@ -307,6 +307,12 @@ test('deferred help events report the situation when each was logged', () => {
   queue.forEach((fn) => fn())
   expect(events.filter((e) => e.type === 'help')).toMatchObject([{ during: 'playing' }, { during: 'lost' }])
   expect(events.slice(-3).map((e) => e.type)).toEqual(['lose', 'help', 'restart'])
+})
+
+test('logs which level the player picked', () => {
+  const { session, events } = play(1, [])
+  session.logPick(7)
+  expect(last(events)).toEqual({ type: 'pick', level: 1, attempt: 1, to: 7 })
 })
 
 test('measures the time to the winning tap, not to the deferred work', () => {

@@ -2,7 +2,10 @@ const STORAGE_KEY = 'do-ca-dan:visit'
 
 type VisitStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-/** Where a player is. `session` is the id written in the event log. */
+/**
+ * Where a player goes on after a reload. `session` is the id written in the event log.
+ * `attempt` is the attempt started last, 0 when the level was not started yet.
+ */
 export interface Visit { session: string; levelIndex: number; attempt: number }
 
 /**
@@ -20,7 +23,7 @@ export function resumeVisit(stored: string | null, search: string, levelCount: n
 
   const { search: storedSearch, session, levelIndex, attempt } = data as Record<string, unknown>
   if (storedSearch !== search || typeof session !== 'string' || session === '') return null
-  if (!isWholeFrom(0, levelIndex) || levelIndex >= levelCount || !isWholeFrom(1, attempt)) return null
+  if (!isWholeFrom(0, levelIndex) || levelIndex >= levelCount || !isWholeFrom(0, attempt)) return null
   return { session, levelIndex, attempt: attempt + 1 }
 }
 

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import atlas from '../src/assets/sprites.json'
 import {
-  allFrames, bikeFrame, DARK_SLAB_FRAMES, guideFrame, obstacleFrame, SLAB_FRAMES, SMALL_ALERT_MARK_FRAME, toppleFrame,
-  WORN_SLAB_FRAMES,
+  allFrames, bikeFrame, DARK_SLAB_FRAMES, guideFrame, LOCK_FRAME, obstacleFrame, SLAB_FRAMES, SMALL_ALERT_MARK_FRAME,
+  smallStarFrame, ticketFrame, TICKET_MARK_FRAME, toppleFrame, WORN_SLAB_FRAMES,
 } from '../src/view/frames.ts'
 
 /** The pictures that repeat, as data URLs. */
@@ -48,6 +48,28 @@ test('a spent topple has the size of a fresh one', () => {
   const [on, off] = [true, false].map((isLeft) => frames[toppleFrame(isLeft)].frame)
   expect([on.w, on.h]).toEqual([24, 20])
   expect([off.w, off.h]).toEqual([on.w, on.h])
+})
+
+test('the three tickets are interchangeable and small enough for the panel', () => {
+  const sizes = (['won', 'open', 'locked'] as const).map((look) => frames[ticketFrame(look)].frame)
+  expect(sizes.map(({ w, h }) => [w, h])).toEqual([[46, 45], [46, 45], [46, 45]])
+  expect(frames[LOCK_FRAME].frame).toMatchObject({ w: 23, h: 29 })
+})
+
+test('the corners around the current ticket lie outside it and stay clear of the next one', () => {
+  expect(allFrames()).toContain(TICKET_MARK_FRAME)
+  const mark = frames[TICKET_MARK_FRAME].frame
+  const ticket = frames[ticketFrame('won')].frame
+  expect([mark.w, mark.h]).toEqual([54, 51])
+  expect(Math.min(mark.w - ticket.w, mark.h - ticket.h)).toBeGreaterThanOrEqual(2)
+  // How far apart the tickets are in `LevelPanel`.
+  expect(mark.w).toBeLessThan(63)
+  expect(mark.h).toBeLessThan(52)
+})
+
+test('a missing star has the size of an earned one', () => {
+  expect([true, false].map((isEarned) => frames[smallStarFrame(isEarned)].frame))
+    .toEqual([expect.objectContaining({ w: 11, h: 11 }), expect.objectContaining({ w: 11, h: 11 })])
 })
 
 test('a slab covers the largest cell', () => {

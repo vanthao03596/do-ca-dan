@@ -13,6 +13,10 @@ test('puts the numbers into the texts', () => {
   expect([TEXT.won(3), TEXT.level(3, 5), TEXT.customers(10)]).toEqual(['Qua màn 3', 'Màn 3/5', 'Khách: 10'])
 })
 
+test('names the level picker and counts the levels won', () => {
+  expect([TEXT.levels, TEXT.passed(17, 50)]).toEqual(['Chọn màn', 'Đã qua 17/50 màn'])
+})
+
 test.each([
   ['tap', 'Chạm vào xe này để xe chạy ra đón khách.'],
   ['match', 'Khách lên xe cùng màu mũ. Chỉ 2 người trước rào được đón.'],

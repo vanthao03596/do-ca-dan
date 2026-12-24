@@ -1,0 +1,17 @@
+Create exactly ONE square image (1024x1024).
+
+Three images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT copy the scooter or its blue.
+
+The SECOND image is a STYLE reference only: panels and buttons of another pixel-art game, enlarged. Take from it only the manner: how a flat thing gets a light upper edge, a darker lower edge and a little thickness. Do NOT copy any panel or button from it.
+
+The THIRD image is a STYLE reference only: small icons of a pixel-art game. Take from it only how bold and readable the shapes are. Do NOT copy any icon from it.
+
+Draw ONE blank paper parking ticket, the kind a street parking guard in Vietnam tears from a small book, seen straight from the front, upright and not tilted. It is almost square, a little wider than tall. Thick cream paper. Its left and right edges are torn along a perforation: a regular row of small round bites, about five on each side. The top and bottom edges are straight. Near the top runs one faded red printed band across the ticket, two blocks high. The lower right corner is folded over a little, showing a darker cream back. Along the bottom edge the paper is one tone darker, so the ticket looks thick. Three or four single darker cream blocks make the paper look used. The whole middle of the ticket is empty paper: the game prints the number there.
+
+Draw it ONCE, large and centred, filling about four fifths of the picture, with empty margin on every side.
+
+It is real pixel art: the ticket is built from big square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole ticket is only about 52 blocks wide and 50 blocks tall. Two or three flat tones per colour, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the ticket, also in the bites of the perforation, and there is no magenta or pink-purple on the ticket. The ticket ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no digits, no barcode, no logo, no brand, no frame. Nothing else is in the picture.

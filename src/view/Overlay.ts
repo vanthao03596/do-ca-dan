@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
+import { createButton } from './button.ts'
 import { addText, drawPanel, PANEL_EDGE } from './draw.ts'
 import { iconFrame } from './frames.ts'
-import { createButton } from './HudView.ts'
 import { isIntended, PANEL_GUARD_MS } from './input.ts'
 import type { Rect } from './layout.ts'
 

@@ -4,8 +4,8 @@ import {
 } from '../src/view/input.ts'
 
 test.each([
-  ['', 0, false], ['?level=3', 2, false], ['?level=5&log=1', 4, true],
-  ['?level=0', 0, false], ['?level=99', 0, false], ['?level=abc', 0, false],
+  ['', null, false], ['?level=3', 2, false], ['?level=5&log=1', 4, true],
+  ['?level=0', null, false], ['?level=99', null, false], ['?level=abc', null, false],
 ])('start params %s', (search, levelIndex, showLog) => {
   expect(parseStartParams(search, 5)).toEqual({ levelIndex, showLog, player: null })
 })

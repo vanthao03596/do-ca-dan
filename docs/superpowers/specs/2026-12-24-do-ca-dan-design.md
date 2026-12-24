@@ -1,4 +1,4 @@
-<!-- Bản chụp ngày 2026-12-24 (rev 37) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
+<!-- Bản chụp ngày 2026-12-24 (rev 55) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
 
 # Đổ Cả Dàn: tài liệu yêu cầu game
 
@@ -15,7 +15,7 @@ Dec 24, 2026 · @Phạm Thảo
 | Hướng màn hình | Dọc, chơi một tay |
 | Thời lượng một màn | 30–60 giây |
 | Người chơi | Người lớn chơi giải trí lúc rảnh, không cần quen game |
-| Phạm vi bản thử | 5 màn, chưa có quảng cáo, chưa có mua trong game |
+| Phạm vi bản thử | 50 màn, chưa có quảng cáo, chưa có mua trong game |
 
 Trong tài liệu, **Phải** là yêu cầu bắt buộc của bản thử, **Nên** là yêu cầu có thể lùi lại. Mỗi yêu cầu có mã riêng để đưa vào ticket.
 
@@ -29,7 +29,7 @@ Bản thử chỉ trả lời một câu: **người chơi có coi cú đổ là
 | Cú đổ gây cười | Người quan sát ghi phản ứng ở cú đổ đầu tiên | Ít nhất 6/10 người |
 | Cú đổ thành nước đi | Số người cố tình làm đổ để mở đường ở màn 3 hoặc 4 | Ít nhất 6/10 người |
 | Thua thấy công bằng | Hỏi sau khi thua: “vì sao bạn thua?” | Ít nhất 7/10 người nói đúng lý do |
-| Muốn chơi tiếp | Số người tự hỏi màn 6 hoặc chơi lại | Ít nhất 5/10 người |
+| Muốn chơi tiếp | Số người tự chơi tiếp sau màn 5, hoặc chơi lại | Ít nhất 5/10 người |
 
 Các ngưỡng trên là mức đề xuất cho nhóm thử 10 người, nên chốt lại trước buổi thử.
 
@@ -107,21 +107,21 @@ Sao tính theo **mức chuẩn**, tức số lần đổ ít nhất để qua m�
 | Hơn mức chuẩn 1 lần | 2 |
 | Hơn mức chuẩn từ 2 lần | 1 |
 
-## Năm màn chơi thử
+## 50 màn chơi
 
-Năm màn dưới đây đều giải được, đã kiểm bằng hai chương trình giải viết riêng (Python và TypeScript). Màn 1 qua được mà không cần đổ. Từ màn 2, cú đổ là bắt buộc.
+Game có 50 màn, màn nào cũng giải được. Màn 1, 2, 3, 20 và 50 làm tay, đã kiểm bằng hai chương trình giải viết riêng (Python và TypeScript). Màn 1 qua được mà không cần đổ. Từ màn 2, cú đổ là bắt buộc.
 
-![Năm màn đi từ 8 xe không cần đổ tới 16 xe cần đổ hai lần](images/nam-man.svg)
+![Năm màn làm tay đi từ 8 xe không cần đổ tới 16 xe cần đổ hai lần](images/nam-man.svg)
 
-*Bản đồ năm màn chơi thử*
+*Bản đồ năm màn làm tay*
 
 | Màn | Số xe | Số màu | Mức chuẩn (lần đổ) | Chạm bừa thắng | Biết nhìn màu thắng | Dạy người chơi điều gì |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 8 | 2 | 0 | 98% | 100% | Chạm xe, ghép màu khách, chỗ chờ |
 | 2 | 10 | 3 | 1 | 73% | 100% | Nhấn giữ để xem trước, đổ để gỡ hai xe kẹt đối đầu, nhìn màu trước khi chạm |
 | 3 | 12 | 3 | 1 | 34% | 62% | Đổ để mở đường, đổ sai hướng thì kẹt |
-| 4 | 14 | 4 | 1 | 21% | 51% | Giữ chỗ chờ, xe cần gấp bị chôn bên trong |
-| 5 | 16 | 4 | 2 | 0% | 16% | Kết hợp hai cú đổ với thứ tự khách |
+| 20 | 14 | 4 | 1 | 21% | 51% | Giữ chỗ chờ, xe cần gấp bị chôn bên trong |
+| 50 | 16 | 4 | 2 | 0% | 16% | Kết hợp hai cú đổ với thứ tự khách |
 
 Hai cột tỷ lệ là kết quả mô phỏng 3.000 lượt mỗi màn. “Biết nhìn màu” là luôn chọn xe khớp hai khách đầu hàng nếu có, còn lại chọn bừa. Người thật biết tính trước nên sẽ thắng nhiều hơn. Dùng số này để so các màn với nhau, không phải để dự đoán.
 
@@ -132,6 +132,21 @@ Hai cột tỷ lệ là kết quả mô phỏng 3.000 lượt mỗi màn. “Bi�
 | M-03 | Cú đổ theo chỉ dẫn ở màn 2 không tính vào sao. | Phải |
 | M-04 | Từ màn 3 không còn chỉ dẫn, để xem người chơi có tự dùng cú đổ không. | Phải |
 | M-05 | Màn 1 chỉ dẫn chạm xe, ghép màu và chỗ chờ. | Phải |
+| M-06 | Độ khó đi theo nhịp 5 màn: màn cuối nhịp khó nhất, màn kế tiếp dễ lại. Mức nền khó dần từ màn 4 tới màn 50. | Phải |
+| M-07 | Màn do công cụ sinh phải cần đúng số lần đổ đặt trước, có cú đổ từ 2 xe trở lên, và khác mọi màn khác ở ít nhất một phần tư số ô, kể cả khi xoay hoặc lật. | Phải |
+| M-08 | Mỗi màn sinh ra có sẵn màn dự bị. Màn nào nhàm thì đổi bằng một lệnh, không sửa tay. | Nên |
+
+### Đường khó
+
+45 màn còn lại do công cụ sinh: tạo bãi ngẫu nhiên rồi sửa từng chút tới khi đạt độ khó đặt trước. Độ khó là tỉ lệ thắng của một người chơi mô phỏng: chọn xe như “Biết nhìn màu”, và không bao giờ đi nước làm thua ngay.
+
+| Màn | Bãi (hàng × cột) | Số xe | Số màu | Mức chuẩn (lần đổ) | Tỉ lệ thắng đặt trước |
+| --- | --- | --- | --- | --- | --- |
+| 4–10 | 6 × 6 | 10–12 | 3 | 1–2 | 96% xuống 62% |
+| 11–24, trừ 20 | 7 × 6 | 12–14 | 4 | 1–2 | 91% xuống 57% |
+| 25–49 | 7 × 7 | 14–16 | 4 | 1–3 | 77% xuống 28% |
+
+Tỉ lệ thật của từng màn lệch không quá 3 điểm so với mức đặt trước. Chưa có số liệu của người thật; có nhật ký rồi thì chỉnh lại đường khó.
 
 ## Giao diện và điều khiển
 
@@ -144,7 +159,7 @@ Màn hình chơi có sáu vùng xếp từ trên xuống, để mắt đi theo �
 | Chỗ chờ | 3 ô, ô trống có viền nét đứt. Khi 2 ô đã có xe, ô còn lại nhấp nháy cảnh báo. |
 | Dải chỉ dẫn | Chỉ có ở màn 1 và 2: chú giữ xe và câu chỉ dẫn. Dải giữ chỗ suốt màn, để bãi xe không nhảy chỗ. |
 | Bãi xe | Lưới xe, chiếm khoảng 60% chiều cao màn hình. |
-| Thanh dưới | Các nút: “?”, rung, tiếng, chơi lại. |
+| Thanh dưới | Các nút: “?”, chọn màn, rung, tiếng, chơi lại. |
 
 | Mã | Yêu cầu | Mức |
 | --- | --- | --- |
@@ -155,6 +170,7 @@ Màn hình chơi có sáu vùng xếp từ trên xuống, để mắt đi theo �
 | G-05 | Chỉ dẫn gồm hình bàn tay và một câu ngắn của chú giữ xe, tối đa hai dòng, không chặn thao tác của người chơi. | Phải |
 | G-06 | Có nút tắt tiếng và tắt rung. | Nên |
 | G-07 | Nút “?” mở lại cách chơi bất cứ lúc nào. | Phải |
+| G-08 | Bảng chọn màn cho chơi lại màn đã qua và hiện số sao cao nhất của từng màn. Luôn mở sẵn 3 màn chưa qua, để kẹt một màn vẫn chơi tiếp được. | Phải |
 
 ## Hình ảnh và âm thanh
 
@@ -182,6 +198,7 @@ Phong cách là hoạt hình chibi vui nhộn, vẽ true pixel 2D, góc nhìn ch
 | Chỉ dẫn | Chú giữ xe bán thân: chỉ tay, nói, khen; bàn tay, vòng nhấn giữ |
 | Thanh, bảng, nút | Biểu tượng lượt đổ, đầu khách, dấu “?”; khung gỗ, nút bấm |
 | Âm thanh | Nổ máy, chạy đi, còi, tiếng ngã nối tiếp, tiếng dựng xe, thắng, thua, tiếng nói của chú giữ xe |
+| Chọn màn | Tờ vé giữ xe: đã qua, đang mở, chưa mở; ổ khóa, sao nhỏ, khung góc của màn đang chơi, mũi tên lật trang |
 
 Tiếng ngã của từng xe cao dần theo chiều dài hàng, để hàng càng dài nghe càng đã.
 
@@ -198,8 +215,9 @@ Luật chơi chạy theo lượt và không có yếu tố ngẫu nhiên. Vì v�
 | T-05 | Sau mỗi nước đi, game tự kiểm tra thế cờ còn thắng được không và ghi lại nước làm hỏng. Bản thử chưa báo cho người chơi. | Nên |
 | T-06 | Chạy mượt 60 khung hình mỗi giây trên điện thoại Android tầm trung. | Nên |
 | T-07 | Tải lần đầu dưới 5 MB, chơi được khi mất mạng sau khi đã tải. | Nên |
+| T-08 | Số sao cao nhất của từng màn và màn đang chơi được lưu trên máy, riêng cho từng mã người thử. Mở lại game thì vào màn đang chơi, hoặc màn kế tiếp nếu vừa thắng. | Phải |
 
-Với năm màn thử, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất khoảng 2.100 trạng thái trong các lượt mô phỏng. Số này đủ nhỏ để chạy ngay trên điện thoại.
+Trong các lượt mô phỏng, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất khoảng 2.700 thế cờ thua, ở màn 50. Công cụ sinh màn loại những màn cần duyệt quá 3.100, để điện thoại không bị khựng.
 
 ### Sự kiện cần ghi
 
@@ -214,12 +232,13 @@ Với năm màn thử, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất kh
 | Chơi lại | Bấm giữa chừng hay sau khi thua |
 | Lùi lại | Số thứ tự của nước đi làm hỏng vừa được bỏ |
 | Mở hướng dẫn | Bấm lúc đang chơi, sau khi thua hay sau khi thắng |
+| Chọn màn | Số màn được chọn |
 
-Mọi bản ghi đều kèm thời điểm, mã phiên và mã người thử. Mã người thử lấy từ đường dẫn, ví dụ `?player=7`.
+Mọi bản ghi đều kèm thời điểm, mã phiên và mã người thử. Máy chỉ giữ 4.000 bản ghi mới nhất. Mã người thử lấy từ đường dẫn, ví dụ `?player=7`.
 
-### Dữ liệu năm màn
+### Dữ liệu màn chơi
 
-Mỗi ô cách nhau một dấu cách. Chữ cái là màu, ký hiệu `^ v < >` là hướng đầu xe, `.` là ô trống, `#` là vật cản. Trường `queue` là thứ tự khách, `par` là mức chuẩn.
+Dưới đây là năm màn làm tay. Đủ 50 màn nằm trong file levels.json của mã nguồn. Mỗi ô cách nhau một dấu cách. Chữ cái là màu, ký hiệu `^ v < >` là hướng đầu xe, `.` là ô trống, `#` là vật cản. Trường `queue` là thứ tự khách, `par` là mức chuẩn.
 
 Trường `guide` là các bước chỉ dẫn của màn, màn không có thì bỏ trống. `say` là câu cần nói: `tap`, `match`, `slots`, `hold` hoặc `topple`. `row` và `col` là xe được chỉ tay, đếm từ 0.
 
@@ -250,7 +269,7 @@ Trường `guide` là các bước chỉ dẫn của màn, màn không có thì 
       ". B> B^ B^ . .",
       "A> C< . . . .",
       ". . . Cv . ." ] },
-    { "id": 4, "par": 1, "queue": "ACBDABBBDACCCA", "map": [
+    { "id": 20, "par": 1, "queue": "ACBDABBBDACCCA", "map": [
       ". . . . . .",
       ". D^ D^ . . .",
       "# A^ A^ B^ B^ .",
@@ -258,7 +277,7 @@ Trường `guide` là các bước chỉ dẫn của màn, màn không có thì 
       ". Av Av Bv . C<",
       ". . . . . C<",
       ". . . B^ C^ C^" ] },
-    { "id": 5, "par": 2, "queue": "BCDCABBADDDBACAC", "map": [
+    { "id": 50, "par": 2, "queue": "BCDCABBADDDBACAC", "map": [
       ". . . . . A< .",
       ". . . # . B< .",
       ". . . . B> A< .",
@@ -298,15 +317,14 @@ Làm luật chơi bằng hình khối đơn giản trước, chỉ vẽ đẹp k
 
 | Kết quả thử | Quyết định |
 | --- | --- |
-| Cú đổ gây cười và được dùng có chủ đích | Đi tiếp: làm 50 màn, thêm phần chơi lâu dài |
-| Gây cười nhưng ít ai cố tình dùng | Sửa màn 3 và 4, thử nhấn giữ để xem trước, rồi thử lại một vòng |
+| Cú đổ gây cười và được dùng có chủ đích | Đi tiếp: thêm màn, thêm phần chơi lâu dài |
+| Gây cười nhưng ít ai cố tình dùng | Sửa màn 3, đổi màn 4 sang màn dự bị, thử nhấn giữ để xem trước, rồi thử lại một vòng |
 | Người chơi coi cú đổ là lỗi hoặc xui | Đổi luật đổ hoặc dừng ý tưởng |
 
 ### Chưa làm trong bản thử
 
 - Quảng cáo, mua trong game, sự kiện, bảng xếp hạng
 - Xe chở hàng cồng kềnh chiếm 2 ô, xe khóa cổ, xe giấu màu
-- Tự sinh màn hàng loạt
 - Đăng nhập và lưu tiến trình trên máy chủ
 
 ## Rủi ro và câu hỏi còn mở
@@ -350,3 +368,8 @@ Rủi ro lớn nhất là người chơi không đoán được hàng xe sẽ d�
 | 24/12/2026 | H-08, tài nguyên | Thêm chất liệu, khối và bóng cho nền, bảng, nút, xe và khách, vì nhiều chỗ trông phẳng. |
 | 24/12/2026 | Mục tiêu hiểu luật | Ghi rõ là không có người giải thích, còn chỉ dẫn trong game thì được. Ngưỡng giữ nguyên. |
 | 24/12/2026 | Dữ liệu năm màn | Thêm trường guide, để đổi chỉ dẫn mà không phải sửa mã (T-02). |
+| 24/12/2026 | 50 màn chơi, M-06 tới M-08 | Từ 5 lên 50 màn, 45 màn do công cụ sinh theo đường khó đặt trước. Năm màn chơi vài phút là hết, còn vẽ tay thì lâu và khó biết màn nào khó hơn. |
+| 24/12/2026 | Màn 4 và 5 | Màn 4 cũ thành màn 20, màn 5 cũ thành màn 50. Hai màn này quá khó để đứng ở đầu game. Màn 4 mới dễ hơn, vẫn phải làm đổ mới qua, nên mục tiêu về cú đổ ở màn 3 và 4 giữ nguyên. |
+| 24/12/2026 | G-08, thanh dưới, tài nguyên, sự kiện cần ghi | Thêm bảng chọn màn và sự kiện chọn màn, vì có nhiều màn thì người chơi cần quay lại màn cũ. |
+| 24/12/2026 | T-08, sự kiện cần ghi | Thêm lưu tiến độ trên máy. Nhật ký chỉ giữ 4.000 bản ghi, vì nhật ký đầy bộ nhớ thì tiến độ cũng không lưu được. |
+| 24/12/2026 | Mục tiêu muốn chơi tiếp | Đo bằng số người tự chơi tiếp sau màn 5, thay cho tự hỏi màn 6, vì giờ đã có màn 6. |

@@ -35,8 +35,9 @@ KEYS = {
 }
 DRAWN_FRAMES = [
     'icon-sound-on', 'icon-sound-off', 'icon-vibration-on', 'icon-vibration-off', 'icon-star-on', 'icon-star-off',
-    'icon-help', 'hand', 'hand-press', 'hold-1', 'hold-2', 'hold-3', 'hold-4',
-    'mark', 'mark-small', 'mark-red', 'mark-red-small', 'fence',
+    'icon-help', 'icon-levels', 'icon-prev', 'icon-next', 'star-small-on', 'star-small-off',
+    'hand', 'hand-press', 'hold-1', 'hold-2', 'hold-3', 'hold-4',
+    'mark', 'mark-small', 'mark-red', 'mark-red-small', 'ticket-mark', 'fence',
 ]
 
 BIKE_COLORS = 'ABCD'
@@ -86,6 +87,19 @@ GUIDE_SIZE = (40, 40)
 STATUS_GROUPS = ['line', 'cream', 'metal', 'seat', 'tail', 'lamp', 'tyre']
 TOPPLE_SIZE = (24, 20)
 CUSTOMER_HEAD_SIZE = (20, 20)
+
+TICKET_GROUPS = ['line', 'cream', 'fair', 'tail', 'skin']
+TICKET_SIZE = (46, 45)
+# The other looks of a ticket: for each colour of the won one, the colour that replaces it.
+TICKET_LOOKS = {
+    'ticket-open': {('cream', 0): ('lamp', 1), ('fair', 0): ('lamp', 0), ('skin', 1): ('wood', 0)},
+    'ticket-locked': {
+        ('cream', 0): ('metal', 1),
+        ('fair', 0): ('metal', 0), ('tail', 1): ('metal', 0), ('skin', 0): ('metal', 0), ('skin', 1): ('metal', 0),
+    },
+}
+LOCK_GROUPS = ['line', 'cream', 'metal', 'lamp', 'wood', 'white']
+LOCK_SIZE = (23, 29)
 
 SLAB_SIZE = (56, 56)
 WORN_SLAB_GROUPS = ['yard', 'metal', 'leaf', 'wood']
@@ -156,6 +170,11 @@ def snap_to_palette(image, groups):
 def swap_ramp(image, source, target):
     ramp = {color_of(source, i): color_of(target, i) for i in range(len(PALETTE[source]))}
     return map_pixels(image, lambda pixel: ramp.get(pixel, pixel))
+
+
+def swap_colors(image, swaps):
+    colors = {color_of(*old): color_of(*new) for old, new in swaps.items()}
+    return map_pixels(image, lambda pixel: colors.get(pixel, pixel))
 
 
 def map_pixels(image, change):
@@ -404,6 +423,13 @@ def status_frames():
     }
 
 
+def ticket_frames():
+    """The tiles of the level picker, and the padlock that goes on a locked one."""
+    won = read_picture('ve/ve', TICKET_SIZE, TICKET_GROUPS)
+    others = {name: swap_colors(won, swaps) for name, swaps in TICKET_LOOKS.items()}
+    return {'ticket-won': won} | others | {'lock': read_picture('ve/khoa', LOCK_SIZE, LOCK_GROUPS)}
+
+
 # --- Ground ---
 
 def slab_frames():
@@ -538,7 +564,7 @@ def main():
     check_badges(badges)
     frames = (
         bike_frames(badges) | customer_frames(badges) | guard_frames() | obstacle_frames()
-        | guide_frames() | status_frames() | slab_frames() | prop_frames()
+        | guide_frames() | status_frames() | ticket_frames() | slab_frames() | prop_frames()
         | {name: read_drawing(name) for name in DRAWN_FRAMES}
     )
     tiles = ground_tiles()

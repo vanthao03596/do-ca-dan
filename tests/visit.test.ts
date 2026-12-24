@@ -10,6 +10,10 @@ test('a reload goes on with the session and the level, as a new attempt', () => 
   expect(resumeVisit(stored({ levelIndex: 4 }), search, 5)).toMatchObject({ levelIndex: 4 })
 })
 
+test('a level that was not started yet begins with attempt 1', () => {
+  expect(resumeVisit(stored({ attempt: 0 }), search, 5)).toEqual({ session: 's1', levelIndex: 1, attempt: 1 })
+})
+
 test.each([
   ['nothing', null],
   ['broken text', '{oops'],
@@ -24,7 +28,9 @@ test.each([
   ['a fractional level', stored({ levelIndex: 0.5 })],
   ['a level that is text', stored({ levelIndex: '1' })],
   ['no attempt', stored({ attempt: undefined })],
-  ['attempt 0', stored({ attempt: 0 })],
+  ['a negative attempt', stored({ attempt: -1 })],
+  ['a fractional attempt', stored({ attempt: 0.5 })],
+  ['an attempt that is text', stored({ attempt: '1' })],
 ])('starts fresh when %s is stored', (_name, text) => {
   expect(resumeVisit(text, search, 5)).toBeNull()
 })

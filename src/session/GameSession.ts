@@ -23,6 +23,8 @@ export type GameEvent = { level: number; attempt: number } & (
   | { type: 'restart'; when: 'midgame' | 'after_loss' | 'after_win' }
   /** The player opened the help panel. */
   | { type: 'help'; during: GameStatus['kind'] }
+  /** The player chose a level in the level picker. `to` is its id. */
+  | { type: 'pick'; to: number }
 )
 
 /** `defer` must run the functions in the order it got them, now or later. */
@@ -198,6 +200,11 @@ export class GameSession {
   logHelp(): void {
     const during = this.currentStatus.kind
     this.deps.defer(() => this.emit({ type: 'help', during }))
+  }
+
+  /** Only logs: the caller starts the level. */
+  logPick(levelId: number): void {
+    this.deps.defer(() => this.emit({ type: 'pick', to: levelId }))
   }
 
   private get guideFacts(): GuideFacts {

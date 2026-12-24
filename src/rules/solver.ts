@@ -7,6 +7,8 @@ export interface Solver {
   isWinnable(state: GameState): boolean
   /** The fewest topples that still win, or null if the position is lost. Slower than `isWinnable`. */
   minTopples(state: GameState): number | null
+  /** How many lost positions it remembers: the work it has done so far. */
+  readonly lostCount: number
 }
 
 export function createSolver(): Solver {
@@ -38,7 +40,7 @@ export function createSolver(): Solver {
     return best
   }
 
-  return { isWinnable, minTopples }
+  return { isWinnable, minTopples, get lostCount() { return lost.size } }
 }
 
 function nextStates(state: GameState): { exits: GameState[]; topples: GameState[] } {
