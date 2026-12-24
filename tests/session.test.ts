@@ -31,7 +31,7 @@ test('plays level 1 to a three-star win', () => {
 test('the guided topple costs a topple but no star (M-03)', () => {
   const { session } = play(2, [])
   expect(session.guideCarId).toBe(4)
-  const full = play(2, [4, 0, 1, 3, 7, 5, 6, 8, 9, 2, 4])
+  const full = play(2, [4, 3, 9, 7, 0, 5, 8, 1, 2, 6, 4])
   expect(full.session.guideCarId).toBeNull()
   expect(full.session.state.topplesLeft).toBe(2)
   expect(last(full.events)).toMatchObject({ type: 'win', topples: 1, stars: 3 })

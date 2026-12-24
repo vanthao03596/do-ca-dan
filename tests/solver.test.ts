@@ -20,7 +20,7 @@ test('level 2 is still winnable after the guided topple (M-02)', () => {
   expect(createSolver().minTopples(state)).toBe(0)
 })
 
-test.each([[3, 0], [4, 0], [5, 1]])('level %i cannot be won with %i topples', (id, maxTopples) => {
+test.each([[2, 0], [3, 0], [4, 0], [5, 1]])('level %i cannot be won with %i topples', (id, maxTopples) => {
   expect(createSolver().isWinnable(start(id, { maxTopples }))).toBe(false)
   expect(createSolver().minTopples(start(id, { maxTopples }))).toBeNull()
 })
