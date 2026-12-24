@@ -207,12 +207,12 @@ export class Game extends Phaser.Scene {
     const last = due.at(-1)
     if (!last) return
     const [pointerId, { carId }] = last
-    const said = this.session.hint?.say
+    const { stepsDone } = this.session
     const outcome = this.session.preview(carId)
     if (!outcome) return
     this.board.showPreview(outcome, this.session.state)
     this.previewPointerId = pointerId
-    this.guide.react(this.session.hint?.say !== said)
+    this.guide.react(this.session.stepsDone > stepsDone)
   }
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
@@ -269,13 +269,13 @@ export class Game extends Phaser.Scene {
   }
 
   private tapCar(carId: number): void {
-    const said = this.session.hint?.say
+    const { stepsDone } = this.session
     const result = this.session.tap(carId)
     // Nothing happened, so an animation that is running goes on.
     if (!result) return
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
-    this.guide.react(this.session.hint?.say !== said)
+    this.guide.react(this.session.stepsDone > stepsDone && result.status.kind !== 'lost')
     this.isAnimating = true
     const { board, hud, feedback, layout } = this
     animateOutcome({ scene: this, board, hud, feedback, result, layout, onDone: () => this.onSettled() })

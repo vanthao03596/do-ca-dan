@@ -5,7 +5,8 @@ import type { GameStatus, LossReason } from '../rules/status.ts'
 import { applyTap } from '../rules/tap.ts'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { Car, Cell, Color, GameState, HintKey, Level, RulesConfig } from '../rules/types.ts'
-import { currentStep } from './guide.ts'
+import { currentStep, stepsDone } from './guide.ts'
+import type { GuideFacts } from './guide.ts'
 
 /** `move` counts from 1 and leaves out shakes. Rows and columns in events count from 1. */
 export interface BadMove extends Cell { move: number; kind: 'exit' | 'topple' }
@@ -100,8 +101,7 @@ export class GameSession {
   /** Null when there is nothing left to teach, or when the car of the step can no longer show it. */
   get hint(): Hint | null {
     if (this.currentStatus.kind !== 'playing') return null
-    const { exits, topples, previews } = this
-    const step = currentStep(this.level.guide ?? [], { exits, topples, previews })
+    const step = currentStep(this.level.guide ?? [], this.guideFacts)
     if (!step) return null
     const { say, car: start } = step
     if (!start) return { say, carId: null }
@@ -109,6 +109,9 @@ export class GameSession {
     if (!car || this.peek(car.id)?.kind !== (say === 'tap' ? 'exit' : 'topple')) return null
     return { say, carId: car.id }
   }
+
+  /** How many steps of the lesson are done. Unlike `hint`, it does not change when the car of a step cannot show it. */
+  get stepsDone(): number { return stepsDone(this.level.guide ?? [], this.guideFacts) }
 
   /** Whether the attempt is lost and the move to blame is known. */
   get canRewind(): boolean { return this.isLossLogged && this.spoiled !== null }
@@ -181,6 +184,11 @@ export class GameSession {
   logRestart(): void {
     const when = RESTART_WHEN[this.currentStatus.kind]
     this.deps.defer(() => this.emit({ type: 'restart', when }))
+  }
+
+  private get guideFacts(): GuideFacts {
+    const { exits, topples, previews } = this
+    return { exits, topples, previews }
   }
 
   /** Counts the departures of one tap. Returns the index of the first that completes a convoy, or null. */

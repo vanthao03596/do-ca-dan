@@ -3,8 +3,8 @@ import type { GuideStep } from '../rules/types.ts'
 /** What has happened in this attempt. Undone moves do not count, previews always do. */
 export interface GuideFacts { exits: number; topples: number; previews: number }
 
-/** The first step that is not done yet, or null when all are. */
-export function currentStep(steps: readonly GuideStep[], { exits, topples, previews }: GuideFacts): GuideStep | null {
+/** How many steps are done, counted from the first up to the one that is not. */
+export function stepsDone(steps: readonly GuideStep[], { exits, topples, previews }: GuideFacts): number {
   // Each step that is not about toppling takes one more exit.
   let exitsNeeded = 0
   const isDone = ({ say }: GuideStep): boolean => {
@@ -13,5 +13,11 @@ export function currentStep(steps: readonly GuideStep[], { exits, topples, previ
     exitsNeeded++
     return exits >= exitsNeeded
   }
-  return steps.find((step) => !isDone(step)) ?? null
+  const current = steps.findIndex((step) => !isDone(step))
+  return current === -1 ? steps.length : current
+}
+
+/** The first step that is not done yet, or null when all are. */
+export function currentStep(steps: readonly GuideStep[], facts: GuideFacts): GuideStep | null {
+  return steps[stepsDone(steps, facts)] ?? null
 }

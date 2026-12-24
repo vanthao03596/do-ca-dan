@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GuideStep } from '../src/rules/types.ts'
-import { currentStep } from '../src/session/guide.ts'
+import { currentStep, stepsDone } from '../src/session/guide.ts'
 
 const lesson: GuideStep[] = [{ say: 'tap', car: { row: 0, col: 0 } }, { say: 'match' }, { say: 'slots' }]
 
@@ -27,4 +27,19 @@ test('a step on holding in between does not count as an exit', () => {
 
 test('no steps, nothing to say', () => {
   expect(currentStep([], { exits: 0, topples: 0, previews: 0 })).toBeNull()
+})
+
+test('counts the steps from the start that are done', () => {
+  const count = (exits: number) => stepsDone(lesson, { exits, topples: 0, previews: 0 })
+  expect([0, 1, 2, 3, 4].map(count)).toEqual([0, 1, 2, 3, 3])
+  const steps: GuideStep[] = [{ say: 'hold', car: { row: 0, col: 0 } }, { say: 'topple', car: { row: 0, col: 0 } }]
+  expect(stepsDone(steps, { exits: 5, topples: 0, previews: 0 })).toBe(0)
+  expect(stepsDone(steps, { exits: 0, topples: 0, previews: 1 })).toBe(1)
+  expect(stepsDone(steps, { exits: 0, topples: 1, previews: 0 })).toBe(2)
+  expect(stepsDone([], { exits: 1, topples: 1, previews: 1 })).toBe(0)
+})
+
+test('a step that is done does not count while one before it is not', () => {
+  expect(stepsDone([{ say: 'match' }, { say: 'topple', car: { row: 0, col: 0 } }], { exits: 0, topples: 1, previews: 0 }))
+    .toBe(0)
 })

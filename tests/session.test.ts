@@ -133,6 +133,30 @@ test('there is no hint once the game is won', () => {
   expect(session.hint).toBeNull()
 })
 
+test('counts the steps of the lesson up to the last one, and no shake', () => {
+  const { session } = play(1, [])
+  const done = [4, 0, 1, 2, 3].map((id) => {
+    session.tap(id)
+    return session.stepsDone
+  })
+  expect(done).toEqual([0, 1, 2, 3, 3])
+})
+
+test('a hint that goes away because its car cannot show it is not a step done', () => {
+  const { session } = start({ id: 9, par: 0, queue: 'BA', map: ['A> B^ .'], guide: HOLD_THEN_TOPPLE })
+  session.tap(1)
+  expect(session.status.kind).toBe('playing')
+  expect(session.hint).toBeNull()
+  expect(session.stepsDone).toBe(0)
+})
+
+test('losing level 2 without a topple finishes no step', () => {
+  const { session } = play(2, [0, 2, 5])
+  expect(session.status.kind).toBe('lost')
+  expect(session.hint).toBeNull()
+  expect(session.stepsDone).toBe(0)
+})
+
 test.each(game.levels.filter((l) => l.guide).map((l) => l.id))('following every hand of level %i keeps it winnable', (id) => {
   const { session } = play(id, [])
   const solver = createSolver()
