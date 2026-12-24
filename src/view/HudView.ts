@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import type { Color, GameState } from '../rules/types.ts'
-import { createCar } from './BoardView.ts'
+import { BikeView } from './BikeView.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { ALERT_COLOR, drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
@@ -26,7 +26,7 @@ export class HudView {
   private readonly root: Phaser.GameObjects.Container
   /** From right to left. Never drawn again: a finger can be down on one while the rest is. */
   private readonly buttons: Phaser.GameObjects.Container[]
-  private slotCars: (Phaser.GameObjects.Container | undefined)[] = []
+  private slotCars: (BikeView | undefined)[] = []
   private customers: Phaser.GameObjects.Container[] = []
   private topplesText!: Phaser.GameObjects.Text
   private state!: GameState
@@ -53,7 +53,7 @@ export class HudView {
     this.renderBar(state, layout.bar, levelNumber)
   }
 
-  slotCar(slot: number): Phaser.GameObjects.Container | undefined {
+  slotCar(slot: number): BikeView | undefined {
     return this.slotCars[slot]
   }
 
@@ -111,8 +111,8 @@ export class HudView {
       this.root.add(ground)
 
       if (car) {
-        // Its row and column are still those of the yard, so the slot gives the place.
-        const view = createCar(this.scene, car, x, y, SLOT_SIZE)
+        // Its direction, like its row and column, is still that of the yard. Here every bike faces its way out.
+        const view = new BikeView(this.scene, { color: car.color, dir: '>' }, x, y)
         this.root.add(view)
         return view
       }

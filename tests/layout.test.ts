@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { createState } from '../src/rules/level.ts'
-import { cellCenter, computeLayout, customerSpot, SLOT_SIZE, slotCenter } from '../src/view/layout.ts'
+import {
+  cellCenter, computeLayout, customerSpot, edgeBar, SLOT_SIZE, slotCenter, trailSquares,
+} from '../src/view/layout.ts'
 import { game } from './helpers.ts'
 
 /** Half the width and the height of a customer's picture. */
@@ -63,3 +65,22 @@ test.each([[360, 500], [361, 687], [360, 560], [430, 740], [995, 561], [1920, 95
     const points = [cellCenter(l, { row: 0, col: 0 }), cellCenter(l, { row: 6, col: 6 }), ...slots, ...spots]
     expect(points.flatMap(({ x, y }) => [x, y]).filter((n) => !Number.isInteger(n))).toEqual([])
   })
+
+test('a trail is squares of 4 with gaps of 4 that never pass its end', () => {
+  const starts = (to: { x: number; y: number }) => trailSquares({ x: 100, y: 100 }, to).map(({ x, y }) => [x, y])
+  expect(starts({ x: 120, y: 100 })).toEqual([[100, 98], [108, 98], [116, 98]])
+  expect(starts({ x: 81, y: 100 })).toEqual([[96, 98], [88, 98]])
+  expect(starts({ x: 100, y: 112 })).toEqual([[98, 100], [98, 108]])
+  expect(starts({ x: 100, y: 97 })).toEqual([])
+  expect(trailSquares({ x: 0, y: 0 }, { x: 4, y: 0 })).toEqual([{ x: 0, y: -2, width: 4, height: 4 }])
+})
+
+test('the bar for a cell outside the yard lies on the edge it shares with the yard', () => {
+  const l = computeLayout(360, 560, 6, 7)
+  const { x, y, width, height } = l.board
+  expect(edgeBar(l, { row: 2, col: -1 })).toEqual({ x: x - 2, y: y + 2 * l.cell, width: 4, height: l.cell })
+  expect(edgeBar(l, { row: 0, col: 7 })).toEqual({ x: x + width - 2, y, width: 4, height: l.cell })
+  expect(edgeBar(l, { row: -1, col: 3 })).toEqual({ x: x + 3 * l.cell, y: y - 2, width: l.cell, height: 4 })
+  expect(edgeBar(l, { row: 6, col: 0 })).toEqual({ x, y: y + height - 2, width: l.cell, height: 4 })
+  expect(edgeBar(l, { row: 5, col: 6 })).toBeNull()
+})

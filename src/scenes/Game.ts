@@ -13,6 +13,7 @@ import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
+import { Backdrop } from '../view/Backdrop.ts'
 import { BoardView } from '../view/BoardView.ts'
 import { HudView } from '../view/HudView.ts'
 import {
@@ -58,6 +59,7 @@ interface Press {
 
 export class Game extends Phaser.Scene {
   private session!: GameSession
+  private backdrop!: Backdrop
   private board!: BoardView
   private hud!: HudView
   private overlay!: Overlay
@@ -90,6 +92,7 @@ export class Game extends Phaser.Scene {
     if (!this.hasAssets()) return showLoadError()
     document.getElementById('loading')?.remove()
 
+    this.backdrop = new Backdrop(this)
     this.hud = new HudView(this, {
       onRestart: (downTime) => {
         if (this.isLevelReady(downTime)) this.restart()
@@ -292,6 +295,7 @@ export class Game extends Phaser.Scene {
     const { width, height } = this.scale
     this.drawnSize = { width, height }
     this.layout = computeLayout(width, height, state.rows, state.cols)
+    this.backdrop.render(this.layout, width, height)
     this.board.render(state, this.layout)
     this.hud.render(state, this.layout, levels[this.levelIndex].id)
   }

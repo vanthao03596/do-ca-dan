@@ -1,26 +1,31 @@
 import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { Car, Cell, Dir, GameState } from '../rules/types.ts'
-import { cellCenter } from './layout.ts'
+import type { Cell, Dir, GameState } from '../rules/types.ts'
+import { BIKE_LENGTH, BikeView } from './BikeView.ts'
+import { blink, COLORS } from './draw.ts'
+import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame } from './frames.ts'
+import { cellCenter, edgeBar, trailSquares } from './layout.ts'
 import type { Layout } from './layout.ts'
-import { ALERT_COLOR, drawSymbol, OBSTACLE_COLOR, PALETTE, YARD_COLOR } from './palette.ts'
 
 const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }
 
-/** How much of its cell a car or an obstacle fills. */
-export const BODY_SIZE = 0.84
-const PRESSED_SCALE = 0.86
-const GHOST_ALPHA = 0.6
+/** Marks on the ground of every cell, from its top left. */
+const SPECKLES = [[7, 9], [33, 30], [20, 41]]
+/** The column of the fingertip in the picture of the hand. */
+const FINGERTIP_X = 8
+const HAND_BOB = 4
+const FLASHES = 3
+const FLASH_MS = 100
 
 /** The yard: ground, obstacles and the cars still parked in it. */
 export class BoardView {
   private readonly scene: Phaser.Scene
   private readonly root: Phaser.GameObjects.Container
-  private readonly cars = new Map<number, Phaser.GameObjects.Container>()
+  private readonly cars = new Map<number, BikeView>()
   private layout!: Layout
   private readonly pressed = new Set<number>()
   private preview: Phaser.GameObjects.Container | null = null
-  private hand: Phaser.GameObjects.Graphics | null = null
+  private hand: Phaser.GameObjects.Image | null = null
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
@@ -37,16 +42,20 @@ export class BoardView {
     this.layout = layout
 
     this.root.add(this.createGround(state, layout))
+    for (const obstacle of state.obstacles) {
+      const { x, y } = cellCenter(layout, obstacle)
+      this.root.add(this.scene.add.image(x, y, 'sprites', obstacleFrame(obstacle)))
+    }
     for (const car of state.cars) {
       const { x, y } = cellCenter(layout, car)
-      const view = createCar(this.scene, car, x, y, layout.cell)
+      const view = new BikeView(this.scene, car, x, y)
       this.cars.set(car.id, view)
       this.root.add(view)
     }
-    for (const id of this.pressed) this.car(id)?.setScale(PRESSED_SCALE)
+    for (const id of this.pressed) this.car(id)?.setPressed(true)
   }
 
-  car(id: number): Phaser.GameObjects.Container | undefined {
+  car(id: number): BikeView | undefined {
     return this.cars.get(id)
   }
 
@@ -66,12 +75,12 @@ export class BoardView {
   setPressed(carId: number, isPressed: boolean): void {
     if (isPressed) this.pressed.add(carId)
     else this.pressed.delete(carId)
-    this.car(carId)?.setScale(isPressed ? PRESSED_SCALE : 1)
+    this.car(carId)?.setPressed(isPressed)
   }
 
   /**
    * Shows what a tap would do. `state` must be the one drawn now.
-   * Cars that would topple are hidden until the preview ends: an outline marks the old cell, a ghost the new one.
+   * Cars that would topple are hidden until the preview ends: corners mark the old cell, a ghost the new one.
    */
   showPreview(outcome: TapOutcome, state: GameState): void {
     this.clearPreview()
@@ -80,29 +89,30 @@ export class BoardView {
 
     const { cell } = this.layout
     const { x, y } = cellCenter(this.layout, car)
+    const ahead = (distance: number) => {
+      const offset = forward(car.dir, distance)
+      return { x: Math.round(x + offset.x), y: Math.round(y + offset.y) }
+    }
     // From the nose of the car to outside the yard, or to whatever is in the way.
-    const from = forward(car.dir, (BODY_SIZE / 2) * cell)
-    const length = outcome.path.length + 1 - (outcome.kind === 'exit' ? 0 : BODY_SIZE / 2)
-    const to = forward(car.dir, length * cell)
-    const trail = this.scene.add.graphics()
-    trail.lineStyle(cell * 0.2, 0xffffff, 0.6).lineBetween(x + from.x, y + from.y, x + to.x, y + to.y)
+    const length = (outcome.path.length + 1) * cell - (outcome.kind === 'exit' ? 0 : BIKE_LENGTH / 2)
+    const trail = this.scene.add.graphics().fillStyle(COLORS.cream)
+    for (const square of trailSquares(ahead(BIKE_LENGTH / 2), ahead(length))) {
+      trail.fillRect(square.x, square.y, square.width, square.height)
+    }
 
     this.preview = this.scene.add.container(0, 0, trail)
     this.root.add(this.preview)
     if (outcome.kind !== 'topple') return
 
     const step = forward(car.dir, cell)
-    const size = cell * BODY_SIZE
-    // Added first, so that every outline is below every ghost.
-    const outlines = this.scene.add.graphics().lineStyle(2, 0x9ca3af)
-    this.preview.add(outlines)
-    for (const toppled of state.cars.filter((c) => outcome.toppled.includes(c.id))) {
-      const spot = cellCenter(this.layout, toppled)
-      outlines.strokeRoundedRect(spot.x - size / 2, spot.y - size / 2, size, size, size * 0.2)
-      this.car(toppled.id)?.setVisible(false)
-      const ghost = createCar(this.scene, toppled, spot.x + step.x, spot.y + step.y, cell)
-      this.preview.add(ghost.setAlpha(GHOST_ALPHA))
-    }
+    const toppled = state.cars.filter((c) => outcome.toppled.includes(c.id))
+    const spots = toppled.map((c) => cellCenter(this.layout, c))
+    // Added first, so that every mark is below every ghost.
+    this.preview.add(spots.map((spot) => this.scene.add.image(spot.x, spot.y, 'sprites', MARK_FRAME)))
+    this.preview.add(toppled.map(({ color, dir }, i) => this.scene.add.image(
+      Math.round(spots[i].x + step.x), Math.round(spots[i].y + step.y), 'sprites', bikeFrame(color, dir, 'ghost'),
+    )))
+    for (const { id } of toppled) this.car(id)?.setVisible(false)
   }
 
   clearPreview(): void {
@@ -112,38 +122,23 @@ export class BoardView {
     for (const view of this.cars.values()) view.setVisible(true)
   }
 
-  /** Outlines every car still in the yard. Lasts until the next `render`. */
+  /** Marks every car still in the yard. Lasts until the next `render`. */
   highlightCars(): void {
-    const size = this.layout.cell * 0.92
-    const marks = this.scene.add.graphics().lineStyle(3, ALERT_COLOR)
-    for (const { x, y } of this.cars.values()) {
-      marks.strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
-    }
-    this.root.add(marks)
+    this.root.add([...this.cars.values()].map(({ x, y }) => this.createAlertMark(x, y)))
   }
 
   /**
-   * Points at what stopped a car: an outline around the cell, or a bar on the edge of the yard if it lies outside.
+   * Points at what stopped a car: corners around the cell, or a bar on the edge of the yard if it lies outside.
    * Lasts until it ends or the next `render`.
    */
   flashBlocker(blocker: Cell): void {
-    const { board, cell } = this.layout
+    const bar = edgeBar(this.layout, blocker)
     const { x, y } = cellCenter(this.layout, blocker)
-    const edgeX = Phaser.Math.Clamp(x, board.x, board.x + board.width)
-    const edgeY = Phaser.Math.Clamp(y, board.y, board.y + board.height)
-    const size = cell * 0.92
-    const mark = this.scene.add.graphics()
-    if (edgeX === x && edgeY === y) {
-      mark.lineStyle(3, ALERT_COLOR).strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
-    } else {
-      const width = edgeX === x ? size : cell * 0.14
-      const height = edgeY === y ? size : cell * 0.14
-      mark.fillStyle(ALERT_COLOR).fillRect(edgeX - width / 2, edgeY - height / 2, width, height)
-    }
+    const mark = bar
+      ? this.scene.add.graphics().fillStyle(COLORS.alert).fillRect(bar.x, bar.y, bar.width, bar.height)
+      : this.createAlertMark(x, y)
     this.root.add(mark)
-    this.scene.tweens.add({
-      targets: mark, alpha: 0.2, duration: 120, yoyo: true, repeat: 2, onComplete: () => mark.destroy(),
-    })
+    blink(this.scene, mark, FLASHES, FLASH_MS, () => mark.destroy())
   }
 
   /** Points a bobbing hand at a car, or removes it. Any `render` removes it too. Touches pass through it. */
@@ -157,25 +152,32 @@ export class BoardView {
     const { cell } = this.layout
     // From below, unless that would cover another car.
     const side = this.carAt(car.x, car.y + cell) === null ? 1 : -1
-    // The fingertip never gets closer than the edge of the car, so the symbol and the arrow stay clear.
-    const y = car.y + side * (BODY_SIZE / 2) * cell
-    this.hand = createHand(this.scene, car.x, y, cell).setRotation(side === 1 ? 0 : Math.PI)
+    // The fingertip never gets closer than the end of the car, so the symbol stays clear.
+    const y = car.y + side * (BIKE_LENGTH / 2)
+    this.hand = this.scene.add.image(car.x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
+    this.hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : this.hand.height)
     this.root.add(this.hand)
     this.scene.tweens.add({
-      targets: this.hand, y: y + side * 0.14 * cell, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
+      targets: this.hand, y: y + side * HAND_BOB, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
     })
   }
 
-  private createGround(state: GameState, layout: Layout): Phaser.GameObjects.Graphics {
-    const { board, cell } = layout
-    const ground = this.scene.add.graphics()
-    ground.fillStyle(YARD_COLOR).fillRoundedRect(board.x, board.y, board.width, board.height, cell * 0.16)
+  private createAlertMark(x: number, y: number): Phaser.GameObjects.Image {
+    return this.scene.add.image(x, y, 'sprites', ALERT_MARK_FRAME)
+  }
 
-    const size = cell * BODY_SIZE
-    ground.fillStyle(OBSTACLE_COLOR)
-    for (const obstacle of state.obstacles) {
-      const { x, y } = cellCenter(layout, obstacle)
-      ground.fillRect(x - size / 2, y - size / 2, size, size)
+  /** Every cell has a joint along its top and its left. */
+  private createGround({ rows, cols }: GameState, { board, cell }: Layout): Phaser.GameObjects.Graphics {
+    const ground = this.scene.add.graphics()
+    ground.fillStyle(COLORS.yard).fillRect(board.x, board.y, board.width, board.height)
+    ground.fillStyle(COLORS.yardDark)
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const x = board.x + col * cell
+        const y = board.y + row * cell
+        ground.fillRect(x, y, cell, 1).fillRect(x, y, 1, cell)
+        for (const [dx, dy] of SPECKLES) ground.fillRect(x + dx, y + dy, 1, 1)
+      }
     }
     return ground
   }
@@ -184,45 +186,4 @@ export class BoardView {
 /** The offset of a point `distance` ahead of a car facing `dir`. */
 export function forward(dir: Dir, distance: number): Phaser.Math.Vector2 {
   return new Phaser.Math.Vector2().setToPolar(ARROW_ANGLE[dir], distance)
-}
-
-/** Draws a car centred on (x, y) for a cell of the given size. */
-export function createCar(
-  scene: Phaser.Scene, car: Car, x: number, y: number, cell: number,
-): Phaser.GameObjects.Container {
-  const size = cell * BODY_SIZE
-  const body = scene.add.graphics()
-  body.fillStyle(PALETTE[car.color].fill).fillRoundedRect(-size / 2, -size / 2, size, size, size * 0.2)
-  drawSymbol(body, car.color, 0, 0, size * 0.42)
-
-  const arrow = scene.add.graphics()
-  arrow.fillStyle(0xffffff).fillTriangle(size * 0.46, 0, size * 0.3, -size * 0.2, size * 0.3, size * 0.2)
-  arrow.setRotation(ARROW_ANGLE[car.dir])
-  return scene.add.container(x, y, [body, arrow])
-}
-
-/** Draws a hand below (x, y), with its index finger pointing up at that point. */
-function createHand(scene: Phaser.Scene, x: number, y: number, cell: number): Phaser.GameObjects.Graphics {
-  const hand = scene.add.graphics({ x, y })
-  const line = cell * 0.03
-  // Left, top, width and height in cells: index finger, three folded fingers, thumb, palm.
-  const parts = [
-    [-0.09, 0, 0.18, 0.55], [0.07, 0.27, 0.15, 0.3], [0.2, 0.3, 0.14, 0.3], [0.32, 0.34, 0.12, 0.26],
-    [-0.25, 0.38, 0.15, 0.3], [-0.2, 0.45, 0.64, 0.33],
-  ]
-  const draw = (color: number, grow: number) => {
-    hand.fillStyle(color)
-    for (const [left, top, width, height] of parts) {
-      const w = width * cell + 2 * grow
-      const h = height * cell + 2 * grow
-      hand.fillRoundedRect(left * cell - grow, top * cell - grow, w, h, Math.min(w, h, cell * 0.24) / 2)
-    }
-  }
-  // The dark outline first, moved down by its own width so that it does not touch the car.
-  hand.translateCanvas(0, line)
-  draw(0x14181f, line)
-  draw(0xffffff, 0)
-  hand.lineStyle(line, 0x14181f)
-  for (const left of [0.08, 0.21, 0.33]) hand.lineBetween(left * cell, 0.38 * cell, left * cell, 0.54 * cell)
-  return hand
 }

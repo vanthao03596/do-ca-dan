@@ -2,10 +2,11 @@ import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { GameState } from '../rules/types.ts'
 import type { TapResult } from '../session/GameSession.ts'
-import { BODY_SIZE, forward } from './BoardView.ts'
+import { BIKE_LENGTH } from './BikeView.ts'
+import { forward } from './BoardView.ts'
 import type { BoardView } from './BoardView.ts'
 import type { HudView } from './HudView.ts'
-import { SLOT_SIZE, slotCenter } from './layout.ts'
+import { slotCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
 
 const DRIVE_MS = 220
@@ -14,7 +15,7 @@ const RAM_MS = 100
 const TOPPLE_MS = 150
 const SHAKE_MS = 180
 const SHAKES = 3
-const SHAKE_DISTANCE = 6
+const SHAKE_DISTANCE = 3
 
 type Outcome<K extends TapOutcome['kind']> = Extract<TapOutcome, { kind: K }>
 
@@ -89,8 +90,7 @@ function playExit(stage: Stage, { carId, path, slot, departures }: Outcome<'exit
   scene.tweens.add({
     targets: view, ...edge, duration: edgeMs, ease: 'Linear',
     onComplete: () => scene.tweens.add({
-      targets: view, ...parked, scale: SLOT_SIZE / layout.cell,
-      duration: DRIVE_MS - edgeMs, ease: 'Linear', onComplete: () => depart(0),
+      targets: view, ...parked, duration: DRIVE_MS - edgeMs, ease: 'Linear', onComplete: () => depart(0),
     }),
   })
 }
@@ -99,7 +99,7 @@ function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): 
   const { scene, board, layout, finish } = stage
   const { car, view } = findCar(stage, carId)
   const home = { x: view.x, y: view.y }
-  const contact = forward(car.dir, (path.length + 1 - BODY_SIZE) * layout.cell)
+  const contact = forward(car.dir, (path.length + 1) * layout.cell - BIKE_LENGTH)
   const step = forward(car.dir, layout.cell)
 
   // Like the car in `playExit`: `carAt` gives a tap to the lower car, here the one it hits.

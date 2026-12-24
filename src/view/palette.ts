@@ -9,8 +9,7 @@ export const PALETTE: Record<Color, { fill: number; symbol: 'circle' | 'square' 
 }
 
 export const YARD_COLOR = 0x2b2f36
-export const OBSTACLE_COLOR = 0x6b7280
-/** Marks what caused a loss or stopped a car. */
+/** Marks what caused a loss. */
 export const ALERT_COLOR = 0xff5a5a
 
 /** Dark, so that the white arrow is the only white mark on a car. */
