@@ -183,9 +183,9 @@ export class Game extends Phaser.Scene {
     this.levelShownAt = performance.now()
   }
 
-  /** False for the second half of a double tap that started the level, went back in it or closed the help. */
+  /** False for the second half of a double tap that started the level or went back in it. */
   private isLevelReady(downTime: number): boolean {
-    return isIntended(downTime, Math.max(this.levelShownAt, this.help.closedAt), LEVEL_GUARD_MS)
+    return isIntended(downTime, this.levelShownAt, LEVEL_GUARD_MS)
   }
 
   private restart(): void {

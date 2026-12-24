@@ -8,7 +8,7 @@ import { bikeFrame, customerFrame, HAND_PRESS_FRAME, HOLD_FRAMES, MARK_FRAME } f
 import { GROUND_Y } from './ground.ts'
 import { createHand, RING_OFFSET } from './GuideView.ts'
 import { createButton } from './HudView.ts'
-import { isIntended, PANEL_GUARD_MS } from './input.ts'
+import { isIntended, LEVEL_GUARD_MS, PANEL_GUARD_MS } from './input.ts'
 import { cellCenter, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { helpPages, TEXT } from './messages.ts'
@@ -23,7 +23,7 @@ const DOTS = { y: 176, size: 6, pitch: 12 }
 const BUTTONS = { y: 213, width: 142, height: 44, gap: 8 }
 /** The piece of the yard in a picture: one whole row, with a strip of the ground all around it. */
 const YARD = { cols: 5, cell: 56 }
-/** None of them matches another, so it is clear why these bikes wait. */
+/** Taken in turn. Up to three waiting bikes all differ; with more slots the colours come again. */
 const WAITING: readonly Color[] = ['A', 'C', 'D']
 /**
  * Of the bike that lies and of the one that leans; `y` is from the middle of its cell. `BikeView` draws none for
@@ -39,35 +39,47 @@ type GameObject = Phaser.GameObjects.GameObject
 export class HelpPanel {
   private readonly scene: Phaser.Scene
   private readonly config: RulesConfig
-  private readonly root: Phaser.GameObjects.Container
-  /** When the player last closed the panel, for telling the second half of a double tap from a new tap. */
-  closedAt = -Infinity
+  /**
+   * Over all of the canvas and below the panel: nothing behind gets a touch while it is on. It is never drawn again,
+   * because Phaser lets touches through a new one until the next frame.
+   */
+  private readonly cover: Phaser.GameObjects.Zone
+  /** Everything the player sees. */
+  private readonly content: Phaser.GameObjects.Container
   private page = 0
-  /** Null while the panel is closed. */
+  /** Null while there is no panel. */
   private openedAt: number | null = null
+  private pageShownAt = 0
 
   constructor(scene: Phaser.Scene, config: RulesConfig) {
     this.scene = scene
     this.config = config
-    this.root = scene.add.container()
+    this.cover = scene.add.zone(0, 0, 1, 1).setOrigin(0).setInteractive()
+    this.cover.input!.enabled = false
+    this.content = scene.add.container()
+    scene.add.container(0, 0, [this.cover, this.content])
   }
 
+  /** Whether touches are kept from everything behind: also for a moment after closing, against double taps. */
   get isOpen(): boolean {
-    return this.openedAt !== null
+    return this.cover.input!.enabled
   }
 
   /** Always starts at the first page. */
   open(layout: Layout): void {
-    this.openedAt = performance.now()
+    this.scene.tweens.killTweensOf(this.cover)
+    this.cover.input!.enabled = true
+    this.openedAt = this.pageShownAt = performance.now()
     this.page = 0
     this.redraw(layout)
   }
 
-  /** Draws the page the player is on again, for example after a resize. Does nothing while the panel is closed. */
+  /** Draws the page the player is on again, for example after a resize. Draws nothing while the panel is closed. */
   redraw(layout: Layout): void {
-    const { openedAt, scene } = this
+    const { openedAt, pageShownAt, scene } = this
+    this.cover.setSize(scene.scale.width, scene.scale.height)
     if (openedAt === null) return
-    this.root.removeAll(true)
+    this.content.removeAll(true)
 
     const { slots, bar } = layout
     const areaTop = slots.y + slots.height
@@ -78,8 +90,6 @@ export class HelpPanel {
     const innerWidth = PANEL.width - 2 * PADDING
     const box = { x: left + PADDING, y: top + PICTURE.y, width: innerWidth, height: PICTURE.height }
 
-    // Below everything here, and over all of the canvas: no button behind the panel gets a touch.
-    const cover = scene.add.zone(0, 0, scene.scale.width, scene.scale.height).setOrigin(0).setInteractive()
     const panel = scene.add.graphics()
     drawPanel(panel, { x: left, y: top, ...PANEL })
     panel.fillStyle(COLORS.line).fillRect(box.x - 1, box.y - 1, box.width + 2, box.height + 2)
@@ -91,30 +101,38 @@ export class HelpPanel {
     const title = addText(scene, 0, top + TITLE_Y, TEXT.help, { bold: true })
     title.x = centerX - Math.floor(title.width / 2)
     const words = addText(scene, box.x, top + WORDS_Y, pages[this.page], { maxWidth: innerWidth })
-    this.root.add([cover, panel, title, words, ...this.createPicture(box)])
+    this.content.add([panel, title, words, ...this.createPicture(box)])
 
     const isLast = this.page === pages.length - 1
     const buttons = [
-      { label: isLast ? TEXT.play : TEXT.nextPage, onTap: () => isLast ? this.close() : this.turnPage(layout) },
-      { label: TEXT.close, onTap: () => this.close() },
+      // A double tap on the button of the page before must not close the last one unread.
+      isLast
+        ? { label: TEXT.play, since: pageShownAt, onTap: () => this.close() }
+        : { label: TEXT.nextPage, since: openedAt, onTap: () => this.turnPage(layout) },
+      { label: TEXT.close, since: openedAt, onTap: () => this.close() },
     ]
-    buttons.forEach(({ label, onTap }, index) => {
+    buttons.forEach(({ label, since, onTap }, index) => {
       const button = createButton(scene, label, BUTTONS, (downTime) => {
-        if (isIntended(downTime, openedAt, PANEL_GUARD_MS)) onTap()
+        if (isIntended(downTime, since, PANEL_GUARD_MS)) onTap()
       }, index === 0 ? 'main' : 'quiet')
       const side = index === 0 ? -1 : 1
-      this.root.add(button.setPosition(centerX + side * (BUTTONS.width + BUTTONS.gap) / 2, top + BUTTONS.y))
+      this.content.add(button.setPosition(centerX + side * (BUTTONS.width + BUTTONS.gap) / 2, top + BUTTONS.y))
     })
   }
 
   close(): void {
-    this.root.removeAll(true)
+    this.content.removeAll(true)
     this.openedAt = null
-    this.closedAt = performance.now()
+    this.scene.tweens.add({
+      // Stays where it is: only the time matters.
+      targets: this.cover, x: 0, duration: LEVEL_GUARD_MS,
+      onComplete: () => { this.cover.input!.enabled = false },
+    })
   }
 
   private turnPage(layout: Layout): void {
     this.page++
+    this.pageShownAt = performance.now()
     this.redraw(layout)
   }
 
