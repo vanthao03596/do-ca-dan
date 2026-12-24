@@ -39,6 +39,8 @@ export interface TapResult {
   status: GameStatus
   /** Index in `outcome.departures` of the bike that completes a convoy, three of one colour in a row (L-10). */
   convoyAt: number | null
+  /** The tap finished a step of the lesson the right way: a bike that picks nobody up ends 'match' without that. */
+  isStepLearnt: boolean
 }
 
 /** What the guide says now. `carId` is the car the hand points at, null when the words are not about one car. */
@@ -143,6 +145,8 @@ export class GameSession {
     if (!car || !result) return null
 
     const { state: after, outcome } = result
+    const { stepsDone } = this
+    const step = currentStep(this.level.guide ?? [], this.guideFacts)
     const wasGuided = this.hint?.carId === carId
     const { moves, exits, topples, guidedTopples } = this
     const snapshot = { state: before, moves, exits, topples, guidedTopples }
@@ -159,7 +163,9 @@ export class GameSession {
       // The tapped car was not in a slot yet.
       ? this.findConvoy(outcome.departures.map(({ slot }) => (before.slots[slot] ?? car).color))
       : null
-    const tapped = { before, after, outcome, status: this.currentStatus, convoyAt }
+    const isMismatch = step?.say === 'match' && outcome.kind === 'exit' && outcome.departures.length === 0
+    const isStepLearnt = this.stepsDone > stepsDone && !isMismatch
+    const tapped = { before, after, outcome, status: this.currentStatus, convoyAt, isStepLearnt }
     this.logTap(tapped, { row: car.row + 1, col: car.col + 1 }, snapshot)
     return tapped
   }

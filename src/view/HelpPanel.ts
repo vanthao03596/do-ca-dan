@@ -60,8 +60,8 @@ export class HelpPanel {
     scene.add.container(0, 0, [this.cover, this.content])
   }
 
-  /** Whether touches are kept from everything behind: also for a moment after closing, against double taps. */
-  get isOpen(): boolean {
+  /** Keeps touches from everything behind: while the panel is open, and for a moment after, against double taps. */
+  get blocksTouches(): boolean {
     return this.cover.input!.enabled
   }
 

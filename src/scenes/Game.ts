@@ -235,7 +235,8 @@ export class Game extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     // Only a mouse can still have a press here, when a second button goes down.
     this.releasePresses([pointer.id])
-    if (this.help.isOpen || this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
+    if (this.help.blocksTouches || this.session.status.kind !== 'playing') return
+    if (!this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
     if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
     this.presses.set(pointer.id, { carId, downTime: pointer.downTime, seenAt: performance.now(), isHeld: false })
@@ -286,7 +287,6 @@ export class Game extends Phaser.Scene {
   }
 
   private tapCar(carId: number): void {
-    const { stepsDone } = this.session
     const result = this.session.tap(carId)
     // Nothing happened, so an animation that is running goes on.
     if (!result) return
@@ -294,7 +294,7 @@ export class Game extends Phaser.Scene {
     this.endPreview()
     // Nothing to say while the losing car drives, neither the words nor praise for the move before.
     if (result.status.kind === 'lost') this.guide.show(null, null, null)
-    else this.guide.react(this.session.stepsDone > stepsDone)
+    else this.guide.react(result.isStepLearnt)
     this.isAnimating = true
     const { board, hud, feedback, layout } = this
     animateOutcome({ scene: this, board, hud, feedback, result, layout, onDone: () => this.onSettled() })

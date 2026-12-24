@@ -70,10 +70,10 @@ export class GuideView {
     else this.showBobbingHand(target)
   }
 
-  /** A move has begun: takes the hand away. Praises until the next `show` if it finished a step. */
-  react(isStepDone: boolean): void {
+  /** A move has begun: takes the hand away. Praises until the next `show` if it finished a step the right way. */
+  react(isStepLearnt: boolean): void {
     this.empty(this.handLayer)
-    if (!isStepDone || !this.strip) return
+    if (!isStepLearnt || !this.strip) return
     this.clear()
     this.drawStrip(this.strip, 'cheer', TEXT.praise)
     this.lastSaid = null

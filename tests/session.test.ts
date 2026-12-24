@@ -142,6 +142,24 @@ test('counts the steps of the lesson up to the last one, and no shake', () => {
   expect(done).toEqual([0, 1, 2, 3, 3])
 })
 
+test.each([
+  ['a match', [0, 1], [true, true]],
+  ['no match', [2, 3], [true, false]],
+  ['no match, then another exit', [2, 3, 0], [true, false, true]],
+  ['a shake first', [4, 2], [false, true]],
+  ['an exit after the last step', [0, 1, 2, 3], [true, true, true, false]],
+])('a move of level 1 shows its step is learnt: %s', (_, ids, learnt) => {
+  const { session, results } = play(1, ids)
+  expect(results.map((result) => result?.isStepLearnt)).toEqual(learnt)
+  // Learnt or not, every exit goes on to the next step.
+  expect(session.stepsDone).toBe(Math.min(3, ids.filter((id) => id !== 4).length))
+})
+
+test('a topple is learnt only while the lesson waits for it', () => {
+  const { results } = play(2, [4, 3])
+  expect(results.map((result) => result?.isStepLearnt)).toEqual([true, false])
+})
+
 test('a hint that goes away because its car cannot show it is not a step done', () => {
   const { session } = start({ id: 9, par: 0, queue: 'BA', map: ['A> B^ .'], guide: HOLD_THEN_TOPPLE })
   session.tap(1)

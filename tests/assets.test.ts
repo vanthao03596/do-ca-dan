@@ -5,6 +5,11 @@ import {
   WORN_SLAB_FRAMES,
 } from '../src/view/frames.ts'
 
+/** The pictures that repeat, as data URLs. */
+const grounds = import.meta.glob<string>(
+  '../src/assets/{pavement,road,planks}.png', { query: '?inline', import: 'default', eager: true },
+)
+
 /** The frames by any name, for the functions that return a plain string. */
 const frames: Record<string, { frame: { w: number; h: number } }> = atlas.frames
 
@@ -49,4 +54,13 @@ test('a slab covers the largest cell', () => {
   for (const name of [...SLAB_FRAMES, ...DARK_SLAB_FRAMES, ...WORN_SLAB_FRAMES]) {
     expect(atlas.frames[name].frame).toMatchObject({ w: 56, h: 56 })
   }
+})
+
+test.each([
+  ['pavement', 64], ['road', 64], ['planks', 96],
+])('the picture of the %s is a square of %i pixels', (name, size) => {
+  const bytes = Uint8Array.from(atob(grounds[`../src/assets/${name}.png`].split(',')[1]), (c) => c.charCodeAt(0))
+  // A PNG file has its width and its height at bytes 16 and 20.
+  const header = new DataView(bytes.buffer)
+  expect([header.getUint32(16), header.getUint32(20)]).toEqual([size, size])
 })
