@@ -1,0 +1,17 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: a dog of a pixel-art game, enlarged. Take from it only the manner: the friendly simple shapes, the flat patches of fur, how few pixels make the dog. Do NOT copy any character or object from it. The subject below is a different, original design.
+
+Draw ONE sleeping dog, a plump short-haired Vietnamese village dog, curled up on the ground fast asleep, seen from the side and very slightly from above. The whole dog is one compact low round bun shape.
+
+Golden-tan fur with a slightly darker back, a cream muzzle, chest and paw tips. The big head lies at the right end, resting on the front paws, turned toward the viewer: clearly a dog's face, with a short muzzle, a dark round nose, two eyes CLOSED as simple dark curved lines, two soft triangular ears, one of them folded over. The back is a big smooth arch, the thick hind leg is tucked in, and the fluffy tail curls round the body at the left end to the front. Peaceful and adorable. No collar, no bed, no letters Z, no bubble, no blue.
+
+Draw it ONCE, large and centred, filling about four fifths of the picture's width, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole figure is only about 42 blocks wide and 27 blocks tall. Each colour has two or three flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.

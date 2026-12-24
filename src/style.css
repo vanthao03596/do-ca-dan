@@ -2,7 +2,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: #1d1d1d;
+  background: #2b212d;
 }
 
 body {
@@ -27,6 +27,8 @@ body {
   margin: 0;
   display: grid;
   place-items: center;
+  padding: 0 24px;
+  text-align: center;
   color: #ffffff;
   font: 20px Arial, sans-serif;
 }

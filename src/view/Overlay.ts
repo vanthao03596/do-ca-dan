@@ -1,15 +1,19 @@
 import Phaser from 'phaser'
-import { createButton, FONT } from './HudView.ts'
+import { addText, BOXES, drawBox } from './draw.ts'
+import { iconFrame } from './frames.ts'
+import { createButton } from './HudView.ts'
 import { isIntended, PANEL_GUARD_MS } from './input.ts'
 import type { Rect } from './layout.ts'
 
-const MAX_WIDTH = 640
-const MARGIN = 12
-const PADDING = 20
-const GAP = 14
-/** 48 points on a 360-point screen; a touch area must be at least 44. */
-const BUTTON_HEIGHT = 96
-const MAX_BUTTON_WIDTH = 320
+const WIDTH = 320
+const PADDING = 10
+/** The drawn edge at the top and at the bottom. */
+const EDGE = 3
+const LINE_HEIGHT = 18
+const STAR = { size: 24, gap: 4, count: 3 }
+const BUTTON = { height: 44, maxWidth: 160, gap: 8 }
+/** Space above the title, the detail and the buttons, and below the buttons: as much as the area allows. */
+const SPACE = { count: 4, min: 2, max: 8 }
 
 /** The result panel. Create it after the other views, so that it is drawn above them. */
 export class Overlay {
@@ -25,45 +29,53 @@ export class Overlay {
 
   /**
    * Draws the panel in the middle of `area`, or draws it again there after a resize.
-   * Its buttons ignore fingers that went down before the player could read it.
+   * With two lines of detail it needs 112 pixels, exactly what is free above the yard.
+   * The first button stands out. All of them ignore fingers that went down before the player could read the panel.
    */
-  show({ area, title, detail, buttons }: {
+  show({ area, title, detail, stars, buttons }: {
     area: Rect
     title: string
-    detail: string
+    detail?: string
+    stars?: 1 | 2 | 3
     buttons: { label: string; onTap: () => void }[]
   }): void {
     // Drawn again, it is still the panel the player has been looking at.
     const shownAt = this.shownAt ?? performance.now()
     this.hide()
     this.shownAt = shownAt
-    const width = Math.min(area.width - 2 * MARGIN, MAX_WIDTH)
-    const innerWidth = width - 2 * PADDING
-    const centerX = Math.round(area.x + area.width / 2)
+    const innerWidth = WIDTH - 2 * PADDING
+    const centerX = Math.floor(area.x + area.width / 2)
 
-    const titleText = this.scene.add.text(centerX, 0, title, { ...FONT, fontSize: 48, fontStyle: 'bold' })
-    const detailText = this.scene.add.text(centerX, 0, detail, {
-      ...FONT, fontSize: 34, align: 'center', wordWrap: { width: innerWidth },
-    })
-    const height = 2 * PADDING + titleText.height + detailText.height + GAP + BUTTON_HEIGHT
-    const top = Math.round(area.y + (area.height - height) / 2)
-    titleText.setOrigin(0.5, 0).setY(top + PADDING)
-    detailText.setOrigin(0.5, 0).setY(titleText.y + titleText.height)
+    const titleText = addText(this.scene, 0, 0, title, { bold: true })
+    const detailText = addText(this.scene, 0, 0, detail ?? '', { maxWidth: innerWidth }).setCenterAlign()
+    const detailLines = detail ? detailText.getTextBounds().wrappedText.split('\n').length : 0
+    const detailHeight = stars ? STAR.size : detailLines * LINE_HEIGHT
 
+    const content = 2 * EDGE + LINE_HEIGHT + detailHeight + BUTTON.height
+    const space = Phaser.Math.Clamp(Math.floor((area.height - content) / SPACE.count), SPACE.min, SPACE.max)
+    const height = content + SPACE.count * space
+    const top = Math.max(area.y, Math.floor(area.y + (area.height - height) / 2))
+
+    const titleY = top + EDGE + space
+    const detailY = titleY + LINE_HEIGHT + space
+    titleText.setPosition(centerX - Math.floor(titleText.width / 2), titleY)
+    detailText.setPosition(centerX - Math.floor(detailText.width / 2), detailY)
     const panel = this.scene.add.graphics()
-    panel.fillStyle(0x111827).fillRoundedRect(centerX - width / 2, top, width, height, 24)
-    panel.lineStyle(3, 0x9ca3af).strokeRoundedRect(centerX - width / 2, top, width, height, 24)
+    drawBox(panel, { x: centerX - WIDTH / 2, y: top, width: WIDTH, height }, BOXES.panel)
     this.root.add([panel, titleText, detailText])
+    if (stars) this.root.add(this.createStars(stars, centerX, detailY))
 
-    const buttonWidth = Math.min((innerWidth - GAP * (buttons.length - 1)) / buttons.length, MAX_BUTTON_WIDTH)
-    const rowWidth = buttons.length * (buttonWidth + GAP) - GAP
+    const buttonWidth = Math.min(
+      (innerWidth - BUTTON.gap * (buttons.length - 1)) / buttons.length, BUTTON.maxWidth,
+    )
+    const rowWidth = buttons.length * (buttonWidth + BUTTON.gap) - BUTTON.gap
     buttons.forEach(({ label, onTap }, index) => {
-      const button = createButton(this.scene, label, { width: buttonWidth, height: BUTTON_HEIGHT }, (downTime) => {
+      const button = createButton(this.scene, label, { width: buttonWidth, height: BUTTON.height }, (downTime) => {
         if (isIntended(downTime, shownAt, PANEL_GUARD_MS)) onTap()
-      })
+      }, index === 0)
       this.root.add(button.setPosition(
-        centerX - rowWidth / 2 + buttonWidth / 2 + index * (buttonWidth + GAP),
-        top + height - PADDING - BUTTON_HEIGHT / 2,
+        centerX - rowWidth / 2 + buttonWidth / 2 + index * (buttonWidth + BUTTON.gap),
+        top + height - EDGE - space - BUTTON.height / 2,
       ))
     })
   }
@@ -71,5 +83,13 @@ export class Overlay {
   hide(): void {
     this.root.removeAll(true)
     this.shownAt = null
+  }
+
+  private createStars(earned: number, centerX: number, y: number): Phaser.GameObjects.Image[] {
+    const { size, gap, count } = STAR
+    const left = centerX - (count * (size + gap) - gap) / 2
+    return Array.from({ length: count }, (_, i) => this.scene.add.image(
+      left + i * (size + gap), y, 'sprites', iconFrame(i < earned ? 'star-on' : 'star-off'),
+    ).setOrigin(0))
   }
 }

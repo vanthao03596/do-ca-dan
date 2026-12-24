@@ -1,32 +1,61 @@
 import Phaser from 'phaser'
 import type { Color, GameState } from '../rules/types.ts'
-import { createCar } from './BoardView.ts'
-import { customerSpot, slotCenter, slotSize } from './layout.ts'
+import type { Settings } from '../session/settings.ts'
+import { BikeView } from './BikeView.ts'
+import { addText, blink, BOXES, COLORS, drawBox } from './draw.ts'
+import { ALERT_MARK_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME } from './frames.ts'
+import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
-import { ALERT_COLOR, drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
+import { TEXT } from './messages.ts'
+import { MIN_TOUCH_PIXELS } from './pixelScale.ts'
 
 export interface HudHandlers {
   /** `downTime` is when the finger went down. */
   onRestart: (downTime: number) => void
-  /** Null hides the export button. */
+  /** Null hides the export button. Otherwise it takes the place of both switches: the bar has no room for all. */
   onExportLog: (() => void) | null
+  /** Read again by every `updateSwitches`. */
+  settings: Settings
+  onToggle: (key: keyof Settings) => void
+  /** False hides the vibration switch. */
+  canVibrate: boolean
 }
 
-export const FONT = { fontFamily: 'Arial, sans-serif', color: '#ffffff', padding: { x: 2, y: 6 } }
-/** 96 is 48 points on a 360-point screen; a touch area must be at least 44. */
-const BUTTON = { width: 172, height: 96, gap: 16 }
-const BAR_MARGIN = 24
-const DASHES_PER_SIDE = 5
+const BUTTON = { width: 86, height: 44 }
+const SWITCH = { width: 44, height: 44 }
+const BUTTON_GAP = 8
+const PRESSED_DEPTH = 2
+/** From the middle of a button's face to that of its touch area, which so fills the bar and stays off the yard. */
+const TOUCH_OFFSET = -1
+const BAR_MARGIN = 10
+/** The dark line along the top of the bar, which `Backdrop` draws. */
+const BAR_EDGE = 2
+const LINE_HEIGHT = 18
+/** How far above the feet the middle of a customer is. */
+const CUSTOMER_MIDDLE = 20
+/** Customers behind the fence, and those further back from the fifth on. */
+const BEHIND_TINT = 0xc8c0b8
+const FAR_TINT = 0x9a9298
+const FIRST_FAR = 4
+const BOB_MS = 400
+/** Below the faces of the customers behind it, above the feet of those in front. */
+const FENCE = { top: 28, height: 20 }
+const DASH = { length: 3, thickness: 2 }
+const LAST_SLOT_BLINK_MS = 400
+const FLASHES = 3
+const FLASH_MS = 100
 
 /** Everything around the yard: customers, waiting slots and the bottom bar. */
 export class HudView {
   private readonly scene: Phaser.Scene
   private readonly root: Phaser.GameObjects.Container
   /** From right to left. Never drawn again: a finger can be down on one while the rest is. */
-  private readonly buttons: Phaser.GameObjects.Container[]
-  private slotCars: (Phaser.GameObjects.Container | undefined)[] = []
-  private customers: Phaser.GameObjects.Container[] = []
-  private topplesText!: Phaser.GameObjects.Text
+  private readonly buttons: { view: Phaser.GameObjects.Container; width: number }[] = []
+  private readonly settings: Settings
+  private readonly switchIcons = new Map<keyof Settings, Phaser.GameObjects.Image>()
+  private slotCars: (BikeView | undefined)[] = []
+  private customers: Phaser.GameObjects.Image[] = []
+  private topplesText!: Phaser.GameObjects.BitmapText
   private state!: GameState
   private layout!: Layout
   private levelNumber = 1
@@ -34,8 +63,24 @@ export class HudView {
   constructor(scene: Phaser.Scene, handlers: HudHandlers) {
     this.scene = scene
     this.root = scene.add.container()
-    this.buttons = [createButton(scene, 'Chơi lại', BUTTON, handlers.onRestart)]
-    if (handlers.onExportLog) this.buttons.push(createButton(scene, 'Xuất log', BUTTON, handlers.onExportLog))
+    this.settings = handlers.settings
+    const { onRestart, onExportLog, onToggle, canVibrate } = handlers
+    this.addButton(TEXT.restart, BUTTON, onRestart)
+    if (onExportLog) {
+      this.addButton(TEXT.exportLog, BUTTON, onExportLog, false)
+      return
+    }
+    const switches: (keyof Settings)[] = canVibrate ? ['sound', 'vibration'] : ['sound']
+    for (const key of switches) {
+      const icon = scene.add.image(0, 0, 'sprites', switchFrame(key, this.settings))
+      this.switchIcons.set(key, icon)
+      this.addButton(icon, SWITCH, () => onToggle(key))
+    }
+  }
+
+  /** Shows the settings as they are now. The buttons themselves stay. */
+  updateSwitches(): void {
+    for (const [key, icon] of this.switchIcons) icon.setFrame(switchFrame(key, this.settings))
   }
 
   /** Throws away everything drawn or moving and draws `state` again. Keeps the level number if none is given. */
@@ -51,132 +96,194 @@ export class HudView {
     this.renderBar(state, layout.bar, levelNumber)
   }
 
-  slotCar(slot: number): Phaser.GameObjects.Container | undefined {
+  slotCar(slot: number): BikeView | undefined {
     return this.slotCars[slot]
   }
 
+  /** Takes over a bike from the yard that has reached its slot, so that it is drawn among the customers. */
+  park(bike: BikeView, slot: number): void {
+    this.root.add(bike)
+    this.slotCars[slot] = bike
+  }
+
+  /** A bike with its customer, on top of everything here. Only for show: the next `render` removes it. */
+  addRider(color: Color, x: number, y: number): BikeView {
+    const rider = new BikeView(this.scene, { color, dir: '>' }, x, y).seat(color)
+    this.root.add(rider)
+    return rider
+  }
+
   /** Undefined for customers too far back to be drawn. */
-  customer(index: number): Phaser.GameObjects.Container | undefined {
+  customer(index: number): Phaser.GameObjects.Image | undefined {
     return this.customers[index]
   }
 
   /** Points at the counter when a topple fails because none are left. Lasts until it ends or the next `render`. */
   flashTopples(): void {
-    this.topplesText.setColor('#ff5a5a')
-    this.scene.tweens.add({
-      targets: this.topplesText, alpha: 0.2, duration: 90, yoyo: true, repeat: 2,
-      onComplete: () => this.topplesText.setColor(FONT.color),
-    })
+    const text = this.topplesText.setTint(COLORS.alert)
+    blink(this.scene, text, FLASHES, FLASH_MS, () => text.setTint(COLORS.cream))
   }
 
-  /** Outlines the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
+  /** Marks the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
   highlightSlots(): void {
-    const { slots, pickable } = this.state
-    const marks = this.scene.add.graphics().lineStyle(6, ALERT_COLOR)
-    const size = slotSize(this.layout, slots.length)
-    slots.forEach((_, slot) => {
+    const { slots, queue, pickable } = this.state
+    this.root.add(slots.map((_, slot) => {
       const { x, y } = slotCenter(this.layout, slot, slots.length)
-      marks.strokeRect(x - size / 2, y - size / 2, size, size)
-    })
-    this.customers.slice(0, pickable).forEach(({ x, y }, index) => {
-      marks.strokeCircle(x, y, customerSpot(this.layout, index, pickable).size / 2 + 2)
-    })
-    this.root.add(marks)
+      return this.scene.add.image(x, y, 'sprites', ALERT_MARK_FRAME)
+    }))
+    this.root.add(queue.slice(0, pickable).map((_, index) => {
+      const { x, y } = customerSpot(this.layout, index, pickable)
+      return this.scene.add.image(x, y - CUSTOMER_MIDDLE, 'sprites', SMALL_ALERT_MARK_FRAME)
+    }))
   }
 
+  private addButton(
+    face: string | Phaser.GameObjects.Image, size: { width: number; height: number },
+    onTap: (downTime: number) => void, isMain = true,
+  ): void {
+    this.buttons.push({ view: createButton(this.scene, face, size, onTap, isMain), width: size.width })
+  }
+
+  /** The fence stands between the customers who can be picked up and the others. */
   private renderCustomers({ queue, pickable }: GameState, layout: Layout): void {
     const right = layout.queue.x + layout.queue.width
     this.customers = []
     for (const [index, color] of queue.entries()) {
-      const { x, y, size, alpha } = customerSpot(layout, index, pickable)
-      if (x + size / 2 > right) break
-      this.customers.push(this.createCustomer(color, x, y, size).setAlpha(alpha))
+      const { x, y, isFront } = customerSpot(layout, index, pickable)
+      if (x + CUSTOMER_WIDTH / 2 > right) break
+      const customer = this.scene.add.image(x, y, 'sprites', customerFrame(color, 'stand')).setOrigin(0.5, 1)
+      this.customers.push(customer)
+      if (isFront) {
+        this.scene.tweens.add({
+          targets: customer, y: y - 1, duration: BOB_MS, delay: index * BOB_MS / 2, yoyo: true, repeat: -1,
+        })
+      } else {
+        customer.setTint(index < FIRST_FAR ? BEHIND_TINT : FAR_TINT)
+      }
     }
-    this.root.add(this.customers)
-  }
-
-  private createCustomer(color: Color, x: number, y: number, size: number): Phaser.GameObjects.Container {
-    const g = this.scene.add.graphics()
-    g.fillStyle(PALETTE[color].fill).fillCircle(0, 0, size / 2)
-    drawSymbol(g, color, 0, 0, size * 0.42)
-    return this.scene.add.container(x, y, g)
+    const fence = this.scene.add.tileSprite(
+      0, layout.queue.y + FENCE.top, this.scene.scale.width, FENCE.height, 'sprites', FENCE_FRAME,
+    ).setOrigin(0)
+    this.root.add([...this.customers.slice(pickable), fence, ...this.customers.slice(0, pickable)])
   }
 
   private renderSlots({ slots }: GameState, layout: Layout): void {
-    const size = slotSize(layout, slots.length)
     const isLastFree = slots.filter((car) => car === null).length === 1
 
     this.slotCars = slots.map((car, slot) => {
       const { x, y } = slotCenter(layout, slot, slots.length)
-      const ground = this.scene.add.graphics({ x, y })
-      ground.fillStyle(YARD_COLOR).fillRect(-size / 2, -size / 2, size, size)
-      this.root.add(ground)
+      const frame = this.scene.add.graphics()
+      drawDashedFrame(frame, x - SLOT_SIZE / 2, y - SLOT_SIZE / 2)
+      this.root.add(frame)
 
       if (car) {
-        // Its row and column are still those of the yard, so the slot gives the place.
-        const view = createCar(this.scene, car, x, y, size)
+        // Its direction, like its row and column, is still that of the yard. Here every bike faces its way out.
+        const view = new BikeView(this.scene, { color: car.color, dir: '>' }, x, y)
         this.root.add(view)
         return view
       }
 
-      const outline = this.scene.add.graphics({ x, y })
-      strokeDashedSquare(outline, size)
-      this.root.add(outline)
-      if (isLastFree) {
-        this.scene.tweens.add({
-          targets: outline, alpha: 0.15, duration: 400, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
-        })
-      }
+      if (isLastFree) blink(this.scene, frame, -1, LAST_SLOT_BLINK_MS)
       return undefined
     })
   }
 
   private renderBar({ topplesLeft }: GameState, bar: Rect, levelNumber: number): void {
     const left = bar.x + BAR_MARGIN
-    const middle = bar.y + bar.height / 2
-    this.topplesText = this.scene.add.text(left, middle, `Lượt đổ: ${topplesLeft}`, { ...FONT, fontSize: 36 })
-    this.root.add([
-      this.scene.add.text(left, middle, `Màn ${levelNumber}`, { ...FONT, fontSize: 32 }).setOrigin(0, 1),
-      this.topplesText.setOrigin(0, 0),
-    ])
+    const middle = bar.y + (BAR_EDGE + bar.height) / 2
+    this.topplesText = addText(this.scene, left, middle, TEXT.topples(topplesLeft))
+    this.root.add([addText(this.scene, left, middle - LINE_HEIGHT, TEXT.level(levelNumber)), this.topplesText])
 
-    const { width, gap } = BUTTON
-    const right = bar.x + bar.width - BAR_MARGIN - width / 2
-    this.buttons.forEach((button, index) => button.setPosition(right - index * (width + gap), middle))
+    let right = bar.x + bar.width - BAR_MARGIN
+    for (const { view, width } of this.buttons) {
+      view.setPosition(right - width / 2, middle)
+      right -= width + BUTTON_GAP
+    }
   }
 }
 
-/** A button centred on its own position; the whole face takes the touch. `onTap` gets the time the finger went down. */
+function switchFrame(key: keyof Settings, settings: Settings): string {
+  return iconFrame(`${key}-${settings[key] ? 'on' : 'off'}`)
+}
+
+/**
+ * A button whose face is centred on its own position. `onTap` gets the time the finger went down.
+ * The touch area covers the face and is at least `MIN_TOUCH_PIXELS` wide and high, so leave room around a smaller face.
+ * One that is not the main button of its row gets a calmer face.
+ * An image as its face becomes part of the button, which is then dark.
+ */
 export function createButton(
-  scene: Phaser.Scene, label: string, { width, height }: { width: number; height: number },
-  onTap: (downTime: number) => void,
+  scene: Phaser.Scene, face: string | Phaser.GameObjects.Image, { width, height }: { width: number; height: number },
+  onTap: (downTime: number) => void, isMain = true,
 ): Phaser.GameObjects.Container {
-  const face = scene.add.rectangle(0, 0, width, height, 0x4b5563).setRounded(16).setInteractive()
-  const text = scene.add.text(0, 0, label, { ...FONT, fontSize: 32 }).setOrigin(0.5)
+  const box = scene.add.graphics()
+  // Centred on the lit part of the face: the box is thicker at the bottom.
+  const label = typeof face === 'string'
+    ? addText(scene, 0, -1, face, { color: COLORS.line }).setOrigin(0.5)
+    : face.setPosition(0, -1)
+  const labelY = label.y
+  const textColors = isMain ? BOXES.button : BOXES.quietButton
+  const colors = typeof face === 'string' ? textColors : BOXES.iconButton
+  const touch = scene.add.zone(
+    0, TOUCH_OFFSET, Math.max(width, MIN_TOUCH_PIXELS), Math.max(height, MIN_TOUCH_PIXELS),
+  ).setInteractive()
+
+  /** The top sinks and the bottom stays, so a pressed button never leaves its place. */
+  const draw = (isPressed: boolean) => {
+    const depth = isPressed ? PRESSED_DEPTH : 0
+    drawBox(
+      box.clear(), { x: -width / 2, y: -height / 2 + depth, width, height: height - depth }, colors,
+    )
+    label.y = labelY + depth
+  }
+  draw(false)
 
   // By pointer id, when each finger last went down on this button.
   const downTimes = new Map<number, number>()
-  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, ({ id, downTime }: Phaser.Input.Pointer) => {
+  /** The pointers that hold it down now. Only for the look. */
+  const holding = new Set<number>()
+  const hold = (id: number) => {
+    holding.add(id)
+    draw(true)
+  }
+  const release = ({ id }: Phaser.Input.Pointer) => {
+    holding.delete(id)
+    draw(holding.size > 0)
+  }
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, ({ id, downTime }: Phaser.Input.Pointer) => {
     downTimes.set(id, downTime)
+    hold(id)
   })
-  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, ({ id, downTime, wasCanceled }: Phaser.Input.Pointer) => {
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, ({ id, downTime, isDown }: Phaser.Input.Pointer) => {
+    // Back on the button it went down on: letting go is a tap again.
+    if (isDown && downTimes.get(id) === downTime) hold(id)
+  })
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, release)
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
+    const { id, downTime, wasCanceled } = pointer
+    release(pointer)
     // A finger that slid here from a car is not a tap on the button, nor is a touch the system took away.
     if (downTimes.get(id) === downTime && !wasCanceled) onTap(downTime)
   })
-  return scene.add.container(0, 0, [face, text])
+
+  // The end of a touch may never arrive once the page is hidden.
+  const releaseAll = () => {
+    holding.clear()
+    draw(false)
+  }
+  scene.game.events.on(Phaser.Core.Events.HIDDEN, releaseAll)
+  touch.once(Phaser.GameObjects.Events.DESTROY, () => scene.game.events.off(Phaser.Core.Events.HIDDEN, releaseAll))
+  return scene.add.container(0, 0, [box, label, touch])
 }
 
-/** Dashes start and end at the corners, so the corners stay closed. */
-function strokeDashedSquare(g: Phaser.GameObjects.Graphics, size: number): void {
-  const half = size / 2
-  const dash = size / (2 * DASHES_PER_SIDE - 1)
-  g.lineStyle(4, 0x9ca3af)
-  for (let i = 0; i < DASHES_PER_SIDE; i++) {
-    const from = -half + 2 * i * dash
-    const to = from + dash
-    g.lineBetween(from, -half, to, -half)
-    g.lineBetween(from, half, to, half)
-    g.lineBetween(-half, from, -half, to)
-    g.lineBetween(half, from, half, to)
+/** The frame of a waiting slot. All four corners are closed. */
+function drawDashedFrame(g: Phaser.GameObjects.Graphics, left: number, top: number): void {
+  const { length, thickness } = DASH
+  const far = SLOT_SIZE - thickness
+  g.fillStyle(COLORS.cream)
+  for (let start = 0; start < SLOT_SIZE; start += 2 * length) {
+    g.fillRect(left + start, top, length, thickness).fillRect(left + start, top + far, length, thickness)
+    g.fillRect(left, top + start, thickness, length).fillRect(left + far, top + start, thickness, length)
   }
+  g.fillRect(left + far, top + far, thickness, thickness)
 }

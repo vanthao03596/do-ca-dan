@@ -1,21 +1,34 @@
 import Phaser from 'phaser'
+import pavementUrl from '../assets/pavement.png'
+import atlasData from '../assets/sprites.json'
+import atlasUrl from '../assets/sprites.png'
+import boldFontUrl from '../assets/ui-bold.png'
+import boldFontDataUrl from '../assets/ui-bold.xml?url'
+import fontUrl from '../assets/ui.png'
+import fontDataUrl from '../assets/ui.xml?url'
 import levelData from '../levels/levels.json'
 import { parseLevels } from '../rules/level.ts'
 import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
+import { loadSettings, saveSettings } from '../session/settings.ts'
+import type { Settings } from '../session/settings.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
+import { Backdrop } from '../view/Backdrop.ts'
 import { BoardView } from '../view/BoardView.ts'
+import { Feedback } from '../view/Feedback.ts'
 import { HudView } from '../view/HudView.ts'
 import {
   carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
 } from '../view/input.ts'
 import { computeLayout } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
-import { lossMessage } from '../view/messages.ts'
+import { lossMessage, TEXT } from '../view/messages.ts'
 import { Overlay } from '../view/Overlay.ts'
 
+/** Sent by the events of the game, once, when the first level has been drawn. Never when loading failed. */
+export const SHOWN_EVENT = 'shown'
 /** Long enough for a tap to show on screen before the solver runs. */
 const DEFER_MS = 250
 const LOG_FILE = 'do-ca-dan-log.json'
@@ -30,8 +43,11 @@ const visitStorage = openStorage('sessionStorage')
 const start = loadVisit(visitStorage, search, levels.length)
   ?? { session: createSessionId(), levelIndex: startLevelIndex, attempt: 1 }
 
+const localStore = openStorage('localStorage')
+const settings = loadSettings(localStore)
+
 // One log and one queue for the page: a scene restart must neither lose nor repeat events.
-const log = createEventLog(openStorage('localStorage'), { session: start.session, player }, Date.now)
+const log = createEventLog(localStore, { session: start.session, player }, Date.now)
 const deferred = createDeferQueue(DEFER_MS)
 window.addEventListener('pagehide', () => deferred.flush())
 // Android can end a hidden tab without `pagehide`.
@@ -51,15 +67,19 @@ interface Press {
 
 export class Game extends Phaser.Scene {
   private session!: GameSession
+  private backdrop!: Backdrop
   private board!: BoardView
   private hud!: HudView
   private overlay!: Overlay
+  private feedback!: Feedback
   private levelIndex!: number
   private attempt!: number
   private layout!: Layout
   private drawnSize = { width: 0, height: 0 }
   private isAnimating = false
   private levelShownAt = 0
+  /** The panel is drawn again after a resize, its sound belongs to the first time only. */
+  private isResultAnnounced = false
   /** By pointer id, in the order the fingers went down. No two are on the same car. */
   private readonly presses = new Map<number, Press>()
   /** The pointer whose preview is on screen. */
@@ -69,12 +89,31 @@ export class Game extends Phaser.Scene {
     super('Game')
   }
 
+  preload() {
+    // Sent after the last retry. The rest may still be loading, but the player need not wait for it.
+    // Sounds are not loaded here but by `Feedback`, so that a missing one never keeps the player out.
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, showLoadError)
+    this.load.atlas('sprites', atlasUrl, atlasData)
+    this.load.image('pavement', pavementUrl)
+    this.load.bitmapFont('ui', fontUrl, fontDataUrl)
+    this.load.bitmapFont('ui-bold', boldFontUrl, boldFontDataUrl)
+  }
+
   create() {
+    // Phaser gets here even when files failed.
+    if (!this.hasAssets()) return showLoadError()
+    document.getElementById('loading')?.remove()
+
+    this.feedback = new Feedback(this, settings)
+    this.backdrop = new Backdrop(this)
     this.hud = new HudView(this, {
       onRestart: (downTime) => {
         if (this.isLevelReady(downTime)) this.restart()
       },
       onExportLog: showLog ? exportLog : null,
+      settings,
+      onToggle: (key) => this.toggle(key),
+      canVibrate: this.feedback.canVibrate,
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)
@@ -90,6 +129,13 @@ export class Game extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this)
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
     })
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => this.game.events.emit(SHOWN_EVENT))
+  }
+
+  /** Also false for a file that arrived but was broken, for which the loader sends no error. */
+  private hasAssets(): boolean {
+    return ['sprites', 'pavement'].every((key) => this.textures.exists(key))
+      && ['ui', 'ui-bold'].every((key) => this.cache.bitmapFont.exists(key))
   }
 
   /** Drops everything of the game before it, at any moment. */
@@ -102,14 +148,20 @@ export class Game extends Phaser.Scene {
       defer: deferred.defer,
     })
     saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    this.showSession()
+  }
+
+  /** Draws the session as it is now, in place of whatever was on screen. */
+  private showSession(): void {
     this.dropPresses()
     this.overlay.hide()
+    this.isResultAnnounced = false
     this.renderState()
     this.onSettled()
     this.levelShownAt = performance.now()
   }
 
-  /** False for the second half of a double tap that started the level. */
+  /** False for the second half of a double tap that started the level or went back in it. */
   private isLevelReady(downTime: number): boolean {
     return isIntended(downTime, this.levelShownAt, LEVEL_GUARD_MS)
   }
@@ -117,6 +169,17 @@ export class Game extends Phaser.Scene {
   private restart(): void {
     this.session.logRestart()
     this.startLevel(this.levelIndex, this.attempt + 1)
+  }
+
+  private rewind(): void {
+    if (this.session.rewind()) this.showSession()
+  }
+
+  private toggle(key: keyof Settings): void {
+    settings[key] = !settings[key]
+    saveSettings(localStore, settings)
+    this.hud.updateSwitches()
+    this.feedback.confirm(key)
   }
 
   /** Shows the preview once a press is long enough. It is drawn on the latest state, so animations end first. */
@@ -189,7 +252,8 @@ export class Game extends Phaser.Scene {
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
     this.isAnimating = true
-    animateOutcome(this, this.board, this.hud, result, this.layout, () => this.onSettled())
+    const { board, hud, feedback, layout } = this
+    animateOutcome({ scene: this, board, hud, feedback, result, layout, onDone: () => this.onSettled() })
   }
 
   /**
@@ -202,26 +266,32 @@ export class Game extends Phaser.Scene {
     this.showResult()
   }
 
-  /** The panel stays clear of whatever caused the loss, which gets a red outline. */
+  /** The panel stays clear of whatever caused the loss, which gets red corners. */
   private showResult(): void {
     const { status, stars } = this.session
     if (status.kind === 'playing') return
+    if (!this.isResultAnnounced) this.feedback.play(status.kind === 'won' ? 'win' : 'lose')
+    this.isResultAnnounced = true
 
     const { slots, bar } = this.layout
     const slotsBottom = slots.y + slots.height
     const top = { ...slots, y: 0, height: slotsBottom }
     const yard = { ...slots, y: slotsBottom, height: bar.y - slotsBottom }
-    const restart = { label: 'Chơi lại', onTap: () => this.restart() }
+    const restart = { label: TEXT.restart, onTap: () => this.restart() }
 
     if (status.kind === 'lost') {
+      // Only the deferred work knows whether there is a move to go back to.
+      deferred.flush()
       const isStuck = status.reason === 'stuck'
       if (isStuck) this.board.highlightCars()
       else this.hud.highlightSlots()
       this.overlay.show({
         area: isStuck ? top : yard,
-        title: 'Thua rồi',
+        title: TEXT.lost,
         detail: lossMessage(status.reason, config),
-        buttons: [restart],
+        buttons: this.session.canRewind
+          ? [{ label: TEXT.undo, onTap: () => this.rewind() }, restart]
+          : [restart],
       })
       return
     }
@@ -229,11 +299,11 @@ export class Game extends Phaser.Scene {
     const isLastLevel = this.levelIndex === levels.length - 1
     this.overlay.show({
       area: yard,
-      title: isLastLevel ? 'Hết màn rồi!' : `Qua màn ${levels[this.levelIndex].id}`,
-      detail: '★'.repeat(stars ?? 0).padEnd(3, '☆'),
+      title: isLastLevel ? TEXT.lastWon : TEXT.won(levels[this.levelIndex].id),
+      stars: stars ?? undefined,
       buttons: isLastLevel
-        ? [{ label: 'Chơi lại từ màn 1', onTap: () => this.startLevel(0, 1) }]
-        : [{ label: 'Màn tiếp', onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
+        ? [{ label: TEXT.fromFirst, onTap: () => this.startLevel(0, 1) }]
+        : [{ label: TEXT.next, onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
     })
   }
 
@@ -253,9 +323,16 @@ export class Game extends Phaser.Scene {
     const { width, height } = this.scale
     this.drawnSize = { width, height }
     this.layout = computeLayout(width, height, state.rows, state.cols)
+    this.backdrop.render(this.layout, width, height)
     this.board.render(state, this.layout)
     this.hud.render(state, this.layout, levels[this.levelIndex].id)
   }
+}
+
+/** Plain page text: the pixel font may be what is missing. */
+function showLoadError(): void {
+  const loading = document.getElementById('loading')
+  if (loading) loading.textContent = TEXT.loadError
 }
 
 /** Needs neither the clipboard nor sharing: both are missing on plain HTTP, which phone tests use. */

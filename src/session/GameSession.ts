@@ -4,7 +4,7 @@ import { getStatus, starsFor } from '../rules/status.ts'
 import type { GameStatus, LossReason } from '../rules/status.ts'
 import { applyTap } from '../rules/tap.ts'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { Cell, GameState, Level, RulesConfig } from '../rules/types.ts'
+import type { Cell, Color, GameState, Level, RulesConfig } from '../rules/types.ts'
 
 /** `move` counts from 1 and leaves out shakes. Rows and columns in events count from 1. */
 export interface BadMove extends Cell { move: number; kind: 'exit' | 'topple' }
@@ -16,6 +16,8 @@ export type GameEvent = { level: number; attempt: number } & (
   | { type: 'topple'; count: number; topplesLeft: number; winnable: boolean }
   | { type: 'lose'; reason: LossReason; carsLeft: number; badMove: BadMove | null }
   | { type: 'win'; durationMs: number; topples: number; stars: number }
+  /** `move` is the number of the move that was undone, the bad one. */
+  | { type: 'rewind'; move: number }
   | { type: 'restart'; when: 'midgame' | 'after_loss' | 'after_win' }
 )
 
@@ -26,10 +28,21 @@ export interface SessionDeps {
   defer: (fn: () => void) => void
 }
 
-export interface TapResult { before: GameState; after: GameState; outcome: TapOutcome; status: GameStatus }
+export interface TapResult {
+  before: GameState
+  after: GameState
+  outcome: TapOutcome
+  status: GameStatus
+  /** Index in `outcome.departures` of the bike that completes a convoy, three of one colour in a row (L-10). */
+  convoyAt: number | null
+}
 
 type EventDetails<E = GameEvent> = E extends GameEvent ? Omit<E, 'level' | 'attempt'> : never
 
+/** Everything a move changes, as it was at the tap. */
+interface Snapshot { state: GameState; moves: number; topples: number; guidedTopples: number }
+
+const CONVOY_SIZE = 3
 const RESTART_WHEN = { playing: 'midgame', lost: 'after_loss', won: 'after_win' } as const
 
 /** One attempt at a level. */
@@ -46,10 +59,14 @@ export class GameSession {
   private moves = 0
   private topples = 0
   private guidedTopples = 0
+  /** The latest departures in a row of one colour, over all taps, that are not yet part of a convoy. */
+  private streak: { color: Color; count: number } | null = null
 
-  /** Only deferred work reads or writes these two, so they lag behind `current`. */
+  /** Deferred work sets these three, so they lag behind `current`. `rewind` resets them at once. */
   private winnable = true
-  private badMove: BadMove | null = null
+  private spoiled: { by: BadMove; before: Snapshot } | null = null
+  /** The deferred work of the losing move is done, so nothing older is still waiting. */
+  private isLossLogged = false
 
   constructor(level: Level, config: RulesConfig, attempt: number, deps: SessionDeps) {
     this.level = level
@@ -80,6 +97,9 @@ export class GameSession {
     return this.peek(this.guidedCar)?.kind === 'topple' ? this.guidedCar : null
   }
 
+  /** Whether the attempt is lost and the move to blame is known. */
+  get canRewind(): boolean { return this.isLossLogged && this.spoiled !== null }
+
   /** What a tap on the car would do. Changes nothing. */
   peek(carId: number): TapOutcome | null {
     return applyTap(this.current, carId)?.outcome ?? null
@@ -105,6 +125,7 @@ export class GameSession {
 
     const { state: after, outcome } = result
     const wasGuided = this.guideCarId === carId
+    const snapshot = { state: before, moves: this.moves, topples: this.topples, guidedTopples: this.guidedTopples }
     if (outcome.kind !== 'shake') this.moves++
     if (outcome.kind === 'topple') {
       this.topples++
@@ -113,8 +134,30 @@ export class GameSession {
     this.current = after
     this.currentStatus = getStatus(after)
 
-    this.logTap({ before, after, outcome, status: this.currentStatus }, { row: car.row + 1, col: car.col + 1 })
-    return { before, after, outcome, status: this.currentStatus }
+    const convoyAt = outcome.kind === 'exit'
+      // The tapped car was not in a slot yet.
+      ? this.findConvoy(outcome.departures.map(({ slot }) => (before.slots[slot] ?? car).color))
+      : null
+    const tapped = { before, after, outcome, status: this.currentStatus, convoyAt }
+    this.logTap(tapped, { row: car.row + 1, col: car.col + 1 }, snapshot)
+    return tapped
+  }
+
+  /** Goes back to just before the bad move, in the same attempt. False, and nothing changes, unless `canRewind`. */
+  rewind(): boolean {
+    if (!this.canRewind || !this.spoiled) return false
+    const { by: { move }, before } = this.spoiled
+    this.current = before.state
+    this.currentStatus = getStatus(before.state)
+    this.moves = before.moves
+    this.topples = before.topples
+    this.guidedTopples = before.guidedTopples
+    this.streak = null
+    this.winnable = true
+    this.spoiled = null
+    this.isLossLogged = false
+    this.deps.defer(() => this.emit({ type: 'rewind', move }))
+    return true
   }
 
   /** Only logs: the caller starts a new session. */
@@ -123,8 +166,20 @@ export class GameSession {
     this.deps.defer(() => this.emit({ type: 'restart', when }))
   }
 
+  /** Counts the departures of one tap. Returns the index of the first that completes a convoy, or null. */
+  private findConvoy(colors: Color[]): number | null {
+    let convoyAt: number | null = null
+    for (const [index, color] of colors.entries()) {
+      const count = this.streak?.color === color ? this.streak.count + 1 : 1
+      const isConvoy = count === CONVOY_SIZE
+      this.streak = isConvoy ? null : { color, count }
+      if (isConvoy) convoyAt ??= index
+    }
+    return convoyAt
+  }
+
   /** Reads everything about this move now: more taps can happen before the deferred work runs. */
-  private logTap({ before, after, outcome, status }: TapResult, cell: Cell): void {
+  private logTap({ after, outcome, status }: TapResult, cell: Cell, snapshot: Snapshot): void {
     const { moves: move, topples, stars } = this
     const durationMs = this.deps.now() - this.startedAt
 
@@ -132,25 +187,26 @@ export class GameSession {
       this.emit({ type: 'tap', ...cell, result: outcome.kind })
       if (outcome.kind === 'shake') return
 
-      this.checkWinnable(before, after, { move, ...cell, kind: outcome.kind })
+      this.checkWinnable(snapshot, after, { move, ...cell, kind: outcome.kind })
       if (outcome.kind === 'topple') {
         const { topplesLeft } = after
         this.emit({ type: 'topple', count: outcome.toppled.length, topplesLeft, winnable: this.winnable })
       }
       if (status.kind === 'lost') {
         const carsLeft = after.cars.length + after.slots.filter((car) => car !== null).length
-        this.emit({ type: 'lose', reason: status.reason, carsLeft, badMove: this.badMove })
+        this.emit({ type: 'lose', reason: status.reason, carsLeft, badMove: this.spoiled?.by ?? null })
+        this.isLossLogged = true
       }
       if (stars !== null) this.emit({ type: 'win', durationMs, topples, stars })
     })
   }
 
   /** Slow, so only for deferred work. Asks the solver nothing more once the game is lost. */
-  private checkWinnable(before: GameState, after: GameState, move: BadMove): void {
+  private checkWinnable(before: Snapshot, after: GameState, move: BadMove): void {
     if (!this.winnable || this.solver.isWinnable(after)) return
     this.winnable = false
     // A level that could not be won from the start has no bad move.
-    if (this.solver.isWinnable(before)) this.badMove = move
+    if (this.solver.isWinnable(before.state)) this.spoiled = { by: move, before }
   }
 
   private emit(details: EventDetails): void {

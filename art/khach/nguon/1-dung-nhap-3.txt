@@ -1,0 +1,18 @@
+Create exactly ONE square image (1024x1024).
+
+Three images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: small chibi people of a pixel-art game, enlarged. Take from it only the manner: the cute compact proportions with a very big head on a short body and the simple face. Do NOT copy any character or object from it. The THIRD image is the picture to correct. Draw exactly this person again: the same pose, proportions, helmet with peak and disc, face, hair, ears, clothes and sandals, in the same place and at the same size. Make ONLY these changes:
+
+1. The helmet strap must be plain to see even when the picture is very small. It is a warm mid brown (#ae552e), clearly darker than the skin and clearly lighter than the outline, two blocks thick, and it lies DIRECTLY on the skin: there is NO dark line and NO hair along its edges, only bare skin on both sides of it. It comes down from the helmet beside each eye over the cheeks and the two sides meet in a V at the chin. The hair is only a small dark patch at each temple, outside the strap. Without the inner lines the face is wider and shows more skin.
+2. The peak of the helmet is one flat, clearly DARKER blue (#003cbe) over its whole height, three blocks high, so that it stands out from the bright blue shell (#1668ff). There is no black or navy line above it: the bright shell and the dark peak meet directly.
+3. The shell is a little taller and fuller: its two sides go straight up, vertically, for more than half of its height before they curve into a broad round top. It is not pointed and not cone-shaped. The peak is narrower than the shell. The disc stays a perfect circle.
+4. The two eyes are each one block wide and two blocks tall in a figure of 40 blocks, with plain skin all around them.
+
+Draw it ONCE, large and centred, filling about nine tenths of the picture's height, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole figure is only about 40 blocks tall and 21 blocks wide. Each colour has two or three flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.

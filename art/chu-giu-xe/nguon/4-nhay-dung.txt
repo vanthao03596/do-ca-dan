@@ -1,0 +1,9 @@
+Create exactly ONE square image.
+
+One image is attached: a pixel-art game sprite on a flat blue (#0000FF) background, shown enlarged. Every square of 16 px in it is one pixel of the sprite.
+
+Reproduce the attached image: the same single figure at exactly the same size and in the same place on the canvas, the same pixel art on the same coarse, regular square pixel grid, every pixel exactly as large as in the attached image, one flat colour per pixel, hard edges, the same dark outline one pixel wide, the same colours.
+
+THE ONLY CHANGE: he jumps up into the air in alarm. Both arms are now thrown straight up, pressed close against the sides of his hair, so that the whole figure is at most ONE pixel wider on each side than before; the raised hands are small closed fists exactly as wide as the forearms, with no spread fingers, and end two pixels above the top of the hair. No arm hangs down any more. Both legs are pulled up: the knees are bent and the feet are three pixels higher than before, with the soles level, so the legs are shorter and below them there is only the background. The eyes are wide open, each a white square of two by two pixels with one dark pixel in it, the brows are raised, and the mouth below the moustache is wide open in a shout, dark with a red tongue. The head stays where it is. It is clearly the same man: the same hair, grey temples, brows, moustache, white tank top, green shorts and sandals, the same size of head and body. Every detail is made of whole pixels of the same grid, all pixels are the same size as in the attached image.
+
+Everything that the change does not name is NOT redrawn: it stays exactly as it is, pixel for pixel, in the same place. The background stays the same flat pure blue (#0000FF) everywhere, with no shadow and nothing else in the picture.

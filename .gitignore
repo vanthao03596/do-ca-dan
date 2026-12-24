@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Downloaded by hand, see art/build.py
+art/font/*.otf
+
+# Large pictures the sprites were drawn from. Nothing reads them; the prompts beside them stay.
+art/*/nguon/*.png
+# Previews for the eye only
+art/xem-truoc.png
+art/xe/xem-truoc.png
+art/xe/xe-4-huong.png

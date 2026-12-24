@@ -1,0 +1,19 @@
+Create exactly ONE wide landscape image (3:2), the same size and layout as the FIRST attached image.
+
+Two images are attached.
+
+The FIRST image: at its left stands a pixel-art game sprite on a flat green (#00FF00) background, shown enlarged. Every square of 14 px in it is one pixel of the sprite. The rest of the picture, to the right of it, is empty.
+
+The SECOND image is a picture of another character of the same game: a cheerful young Vietnamese scooter customer in a cobalt blue half-shell motorbike helmet with a short darker-blue peak and a blank cream-white disc, a brown chin strap, black-brown hair, a white T-shirt, dark brown trousers and reddish-brown rubber sandals. It shows WHO to draw: the design and the colours, not its style and not its proportions.
+
+Reproduce the FIRST image: the same figure at the left, at exactly the same size and in the same place, the same pixel art on the same coarse, regular square pixel grid, one flat colour per pixel, hard edges, the same dark outline one pixel wide, the same colours.
+
+THE ONLY CHANGE: in the empty area to the right, add a SECOND figure: the character of the SECOND image, drawn as a sprite of the same game by the same pixel artist, right after the first sprite.
+
+The second figure is drawn on the same pixel grid, with pixels exactly as large as the first figure's, and it stands on the same ground line: the soles of its feet are on the same horizontal line as the first figure's. It is exactly as tall as the first figure: the top of its head and the soles of its feet are on the same two horizontal lines as the first figure's head and feet. Only what it holds or wears on its head (a staff, a blade, horns, a hat) may rise above that line. It has the same kind of body build and head size as the first figure, the same kind of outline, the same kind of shading and the same colour mood. It is not more detailed than the first figure. The face reads at this size, as pixel artists draw it: each eye is one or two whole pixels of the grid, a dark pixel with a light pixel where it shines, a little larger than in the SECOND image where the size needs it, never a dot or a line smaller than one pixel.
+
+Pose: exactly the pose of the first figure: a strict side view facing right, sitting with an upright back on nothing, the arm reaching forward to the right, the knee bent, the sandal flat. The first figure's face, strap, hand and foot are broken by its small size and must NOT be copied; draw them cleanly again on the same grid: one eye, exactly one pixel wide and two pixels tall, with plain skin around it; a nose of one pixel; a small smile; one rosy cheek pixel; the brown strap (#ae552e) is an unbroken line, one pixel wide, from the helmet in front of the ear down over the cheek to the chin, directly on bare skin with NO dark line beside it; one ear; dark hair only behind the ear; the peak is a clearly darker blue band two pixels high that sticks out to the right; the disc is a clean, evenly rounded circle; the fist is a clean block of skin a little thicker than the forearm; a reddish-brown sandal under bare toes.
+
+The two figures stand well apart and do not touch. The background stays the same flat pure green (#00FF00) everywhere, there is no green on the second figure, and there is no shadow, no floor, no glow, no text and nothing else in the picture.
+
+Two more images are attached after these two, only to keep the look right. The THIRD image is a finished sprite of the same game, a blue scooter, enlarged: it shows the pixel size, the dark warm outline and the few flat tones that the second figure must match; do not draw the scooter. The FOURTH image is a STYLE reference only, small chibi riders on two-wheelers in a pixel-art game: take from it only the manner of its small chibi people, and do NOT copy any character or object from it.

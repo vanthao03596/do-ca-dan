@@ -1,0 +1,13 @@
+Create exactly ONE wide landscape image (3:2), the same size and layout as the attached image.
+
+One image is attached: on its left half stands a pixel-art game sprite on a flat green (#00FF00) background, shown enlarged. Every square of 14 px in it is one pixel of the sprite. The right half is empty.
+
+Reproduce the attached image: the same figure on the left, at exactly the same size and in the same place, the same pixel art on the same coarse, regular square pixel grid, one flat colour per pixel, hard edges, the same dark outline one pixel wide, the same colours.
+
+THE ONLY CHANGE: in the empty right half, add a SECOND figure: the SAME character seen straight from the FRONT, coming toward the viewer: the same parked scooter with no rider, turned so that its front wheel and headlight point at the viewer.
+
+The second figure is drawn by the same pixel artist on the same pixel grid, with pixels exactly as large as the first figure's. It is exactly as tall as the first figure: its highest point and the soles of its feet are on the same two horizontal lines as the first figure's. It has the same head size, the same body and legs, the same colours, the same kind of outline and the same kind of shading. It is not taller, not thinner and not more detailed than the first figure.
+
+In this view: the figure is a vehicle, not a person: it has no head, no face, no legs and no rider, and 'feet' means the bottom of its wheel. it is narrower than the side view but still very chubby, about 28 pixels wide, and its left and right halves are exact mirror images of each other. the handlebar reaches out level to both sides with a dark grip at each end, and there is one small round grey mirror on a short stalk above each grip. the oversized yellow headlight is a full circle in the centre at the top, in its blue housing. below the headlight a wide fat blue leg shield fills the middle, and on its centre is the same plain blank cream-white disc, as large as on the first figure. below it the plump blue front mudguard and one fat dark front wheel in the centre, no red light, no seat, no text.
+
+The two figures stand well apart and do not touch. The background stays the same flat pure green (#00FF00) everywhere, with no shadow, no floor, no text and nothing else in the picture.
