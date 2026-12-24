@@ -5,12 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && npm test && vite build",
+    "test": "vitest run --dir tests",
     "preview": "vite preview"
   },
   "devDependencies": {
     "typescript": "~7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "phaser": "^4.3.0"

@@ -5,13 +5,15 @@ import { Game } from './scenes/Game.ts'
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   backgroundColor: '#1d1d1d',
+  disableContextMenu: true,
   scale: {
     parent: 'game-container',
-    width: 1024,
-    height: 768,
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    width: 720,
+    height: 1120,
+    mode: Phaser.Scale.EXPAND,
   },
+  // Two thumbs and a palm that rests on the screen.
+  input: { activePointers: 3 },
   scene: [Game],
 })
 

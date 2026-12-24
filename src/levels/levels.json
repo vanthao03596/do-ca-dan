@@ -1,0 +1,42 @@
+{
+  "config": { "slots": 3, "pickable": 2, "maxTopples": 3 },
+  "levels": [
+    { "id": 1, "par": 0, "queue": "BABAABAB", "map": [
+      ". . . . . B>",
+      ". B^ A^ A^ . .",
+      ". . . B^ . .",
+      ". . B< . . .",
+      ". . A< . . .",
+      ". . A< . . ." ] },
+    { "id": 2, "par": 0, "queue": "BCBAACAABB", "guide": { "row": 1, "col": 5 }, "map": [
+      ". . . . . .",
+      "A< . Av Av Bv B<",
+      "A< . . . . B<",
+      ". . B< . . .",
+      ". . C< . . .",
+      ". . C< . . ." ] },
+    { "id": 3, "par": 1, "queue": "CCBABCCABABA", "map": [
+      ". . . . . .",
+      ". Av . . C< #",
+      ". B> C^ A^ A^ .",
+      ". B> B^ B^ . .",
+      "A> C< . . . .",
+      ". . . Cv . ." ] },
+    { "id": 4, "par": 1, "queue": "ACBDABBBDACCCA", "map": [
+      ". . . . . .",
+      ". D^ D^ . . .",
+      "# A^ A^ B^ B^ .",
+      ". . . . . .",
+      ". Av Av Bv . C<",
+      ". . . . . C<",
+      ". . . B^ C^ C^" ] },
+    { "id": 5, "par": 2, "queue": "BCDCABBADDDBACAC", "map": [
+      ". . . . . A< .",
+      ". . . # . B< .",
+      ". . . . B> A< .",
+      "C> . D> . A> C^ .",
+      "C> . D> . B> . .",
+      ". . D^ . # . .",
+      ". . B> Cv Dv Av ." ] }
+  ]
+}

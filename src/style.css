@@ -5,11 +5,19 @@ body {
   background: #1d1d1d;
 }
 
+body {
+  overscroll-behavior: none;
+}
+
 #game-container {
   width: 100%;
   height: 100%;
-  /* Contains the margins Phaser's autoCenter puts on the canvas */
   overflow: hidden;
+  /* A long press previews a move, so the browser must not react to it */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 canvas {

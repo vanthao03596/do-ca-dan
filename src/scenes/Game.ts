@@ -1,24 +1,285 @@
 import Phaser from 'phaser'
+import levelData from '../levels/levels.json'
+import { parseLevels } from '../rules/level.ts'
+import { createDeferQueue } from '../session/deferQueue.ts'
+import { createEventLog } from '../session/eventLog.ts'
+import { GameSession } from '../session/GameSession.ts'
+import { loadVisit, saveVisit } from '../session/visit.ts'
+import { animateOutcome } from '../view/animateOutcome.ts'
+import { BoardView } from '../view/BoardView.ts'
+import { HudView } from '../view/HudView.ts'
+import {
+  carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
+} from '../view/input.ts'
+import { computeLayout } from '../view/layout.ts'
+import type { Layout } from '../view/layout.ts'
+import { lossMessage } from '../view/messages.ts'
+import { Overlay } from '../view/Overlay.ts'
+
+/** Long enough for a tap to show on screen before the solver runs. */
+const DEFER_MS = 250
+const LOG_FILE = 'do-ca-dan-log.json'
+/** Browsers may still read the file for a while after the click, for example while they ask the player. */
+const EXPORT_URL_MS = 60_000
+
+const { config, levels } = parseLevels(levelData)
+const { search } = window.location
+const { levelIndex: startLevelIndex, showLog, player } = parseStartParams(search, levels.length)
+// Lasts as long as the tab, so that a reload goes on where the player was.
+const visitStorage = openStorage('sessionStorage')
+const start = loadVisit(visitStorage, search, levels.length)
+  ?? { session: createSessionId(), levelIndex: startLevelIndex, attempt: 1 }
+
+// One log and one queue for the page: a scene restart must neither lose nor repeat events.
+const log = createEventLog(openStorage('localStorage'), { session: start.session, player }, Date.now)
+const deferred = createDeferQueue(DEFER_MS)
+window.addEventListener('pagehide', () => deferred.flush())
+// Android can end a hidden tab without `pagehide`.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') deferred.flush()
+})
+
+/** Only the id of the car: its view can be destroyed and drawn again under the finger. */
+interface Press {
+  carId: number
+  downTime: number
+  /** When the game heard of it, on a busy phone well after `downTime`. */
+  seenAt: number
+  /** Its preview came up, so it is no longer a tap, even if its end arrives later still. */
+  isHeld: boolean
+}
 
 export class Game extends Phaser.Scene {
+  private session!: GameSession
+  private board!: BoardView
+  private hud!: HudView
+  private overlay!: Overlay
+  private levelIndex!: number
+  private attempt!: number
+  private layout!: Layout
+  private drawnSize = { width: 0, height: 0 }
+  private isAnimating = false
+  private levelShownAt = 0
+  /** By pointer id, in the order the fingers went down. No two are on the same car. */
+  private readonly presses = new Map<number, Press>()
+  /** The pointer whose preview is on screen. */
+  private previewPointerId: number | null = null
+
   constructor() {
     super('Game')
   }
 
   create() {
-    const { width, height } = this.scale
+    this.hud = new HudView(this, {
+      onRestart: (downTime) => {
+        if (this.isLevelReady(downTime)) this.restart()
+      },
+      onExportLog: showLog ? exportLog : null,
+    })
+    // Above the HUD, so that a car stays visible while it drives to its slot.
+    this.board = new BoardView(this)
+    this.overlay = new Overlay(this)
+    this.startLevel(start.levelIndex, start.attempt)
 
-    const text = this.add
-      .text(width / 2, height / 2, `Phaser ${Phaser.VERSION}`, { fontSize: '48px' })
-      .setOrigin(0.5)
-
-    this.tweens.add({
-      targets: text,
-      scale: 1.2,
-      duration: 800,
-      ease: 'Sine.easeInOut',
-      yoyo: true,
-      repeat: -1,
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this)
+    this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this)
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onPointerUp, this)
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this)
+    this.game.events.on(Phaser.Core.Events.HIDDEN, this.onHidden, this)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this)
+      this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
     })
   }
+
+  /** Drops everything of the game before it, at any moment. */
+  private startLevel(levelIndex: number, attempt: number): void {
+    this.levelIndex = levelIndex
+    this.attempt = attempt
+    this.session = new GameSession(levels[levelIndex], config, attempt, {
+      emit: log.append,
+      now: Date.now,
+      defer: deferred.defer,
+    })
+    saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    this.dropPresses()
+    this.overlay.hide()
+    this.renderState()
+    this.onSettled()
+    this.levelShownAt = performance.now()
+  }
+
+  /** False for the second half of a double tap that started the level. */
+  private isLevelReady(downTime: number): boolean {
+    return isIntended(downTime, this.levelShownAt, LEVEL_GUARD_MS)
+  }
+
+  private restart(): void {
+    this.session.logRestart()
+    this.startLevel(this.levelIndex, this.attempt + 1)
+  }
+
+  /** Shows the preview once a press is long enough. It is drawn on the latest state, so animations end first. */
+  update() {
+    if (this.isAnimating) return
+    // Counted from `seenAt`: the end of a touch arrives as late as its start, and a slow tap must not turn into a hold.
+    const now = performance.now()
+    const due = [...this.presses].filter(([, press]) => !press.isHeld && now - press.seenAt >= HOLD_MS)
+    for (const [, press] of due) press.isHeld = true
+    // Only one preview fits on screen: that of the finger that got there last.
+    const last = due.at(-1)
+    if (!last) return
+    const [pointerId, { carId }] = last
+    const outcome = this.session.preview(carId)
+    if (!outcome) return
+    this.board.showPreview(outcome, this.session.state)
+    this.previewPointerId = pointerId
+  }
+
+  private onPointerDown(pointer: Phaser.Input.Pointer): void {
+    // Only a mouse can still have a press here, when a second button goes down.
+    this.dropPress(pointer.id)
+    if (this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
+    const carId = this.board.carAt(pointer.x, pointer.y)
+    if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
+    this.presses.set(pointer.id, { carId, downTime: pointer.downTime, seenAt: performance.now(), isHeld: false })
+    this.board.setPressed(carId, true)
+  }
+
+  private onPointerUp(pointer: Phaser.Input.Pointer): void {
+    const press = this.presses.get(pointer.id)
+    if (!press) return
+    this.dropPress(pointer.id)
+    // The system took the touch away, for example for a gesture: the player did not tap.
+    if (pointer.wasCanceled || press.isHeld) return
+
+    const heldMs = pointer.upTime - press.downTime
+    const movedCells = Phaser.Math.Distance.Between(pointer.downX, pointer.downY, pointer.x, pointer.y) / this.layout.cell
+    const releasedOn = carAtRelease(press.carId, movedCells, this.board.carAt(pointer.x, pointer.y))
+    if (releaseAction({ carId: press.carId, heldMs }, releasedOn) === 'tap') this.tapCar(press.carId)
+  }
+
+  private dropPress(pointerId: number): void {
+    const press = this.presses.get(pointerId)
+    if (!press) return
+    this.presses.delete(pointerId)
+    this.board.setPressed(press.carId, false)
+    if (this.previewPointerId === pointerId) this.endPreview()
+  }
+
+  private dropPresses(): void {
+    for (const pointerId of [...this.presses.keys()]) this.dropPress(pointerId)
+  }
+
+  private endPreview(): void {
+    this.previewPointerId = null
+    this.board.clearPreview()
+  }
+
+  /** The end of a touch may never arrive now. Phaser would keep its pointer busy, so it must forget it too. */
+  private onHidden(): void {
+    this.dropPresses()
+    this.input.resetPointers()
+  }
+
+  private tapCar(carId: number): void {
+    const result = this.session.tap(carId)
+    // Nothing happened, so an animation that is running goes on.
+    if (!result) return
+    // It showed the state before this one. Its finger stays down, but is no longer a tap.
+    this.endPreview()
+    this.isAnimating = true
+    animateOutcome(this, this.board, this.hud, result, this.layout, () => this.onSettled())
+  }
+
+  /**
+   * Runs when the latest state has just been drawn and nothing moves: once after the last animation,
+   * after a resize and at the start of a level. A newer tap replaces the wait.
+   */
+  private onSettled(): void {
+    this.isAnimating = false
+    this.board.showHand(this.session.guideCarId)
+    this.showResult()
+  }
+
+  /** The panel stays clear of whatever caused the loss, which gets a red outline. */
+  private showResult(): void {
+    const { status, stars } = this.session
+    if (status.kind === 'playing') return
+
+    const { slots, bar } = this.layout
+    const slotsBottom = slots.y + slots.height
+    const top = { ...slots, y: 0, height: slotsBottom }
+    const yard = { ...slots, y: slotsBottom, height: bar.y - slotsBottom }
+    const restart = { label: 'Chơi lại', onTap: () => this.restart() }
+
+    if (status.kind === 'lost') {
+      const isStuck = status.reason === 'stuck'
+      if (isStuck) this.board.highlightCars()
+      else this.hud.highlightSlots()
+      this.overlay.show({
+        area: isStuck ? top : yard,
+        title: 'Thua rồi',
+        detail: lossMessage(status.reason, config),
+        buttons: [restart],
+      })
+      return
+    }
+
+    const isLastLevel = this.levelIndex === levels.length - 1
+    this.overlay.show({
+      area: yard,
+      title: isLastLevel ? 'Hết màn rồi!' : `Qua màn ${levels[this.levelIndex].id}`,
+      detail: '★'.repeat(stars ?? 0).padEnd(3, '☆'),
+      buttons: isLastLevel
+        ? [{ label: 'Chơi lại từ màn 1', onTap: () => this.startLevel(0, 1) }]
+        : [{ label: 'Màn tiếp', onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
+    })
+  }
+
+  private onResize(): void {
+    const { width, height } = this.scale
+    // The event also fires when the size stays the same.
+    if (width === this.drawnSize.width && height === this.drawnSize.height) return
+
+    this.dropPresses()
+    this.renderState()
+    // Drawing stopped any animation, so its `onDone` will not come. It also removed the hand and the highlight.
+    this.onSettled()
+  }
+
+  private renderState(): void {
+    const { state } = this.session
+    const { width, height } = this.scale
+    this.drawnSize = { width, height }
+    this.layout = computeLayout(width, height, state.rows, state.cols)
+    this.board.render(state, this.layout)
+    this.hud.render(state, this.layout, levels[this.levelIndex].id)
+  }
+}
+
+/** Needs neither the clipboard nor sharing: both are missing on plain HTTP, which phone tests use. */
+function exportLog(): void {
+  // Events of the last taps may still be waiting.
+  deferred.flush()
+  const url = URL.createObjectURL(new Blob([log.toJson()], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = LOG_FILE
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_MS)
+}
+
+/** Null when the browser blocks storage: even reading the property can throw. */
+function openStorage(name: 'localStorage' | 'sessionStorage'): Storage | null {
+  try {
+    return window[name]
+  } catch {
+    return null
+  }
+}
+
+/** Not crypto.randomUUID: it does not exist on plain HTTP, which phone tests use. */
+function createSessionId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }

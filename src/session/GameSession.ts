@@ -1,0 +1,160 @@
+import { createState } from '../rules/level.ts'
+import { createSolver } from '../rules/solver.ts'
+import { getStatus, starsFor } from '../rules/status.ts'
+import type { GameStatus, LossReason } from '../rules/status.ts'
+import { applyTap } from '../rules/tap.ts'
+import type { TapOutcome } from '../rules/tap.ts'
+import type { Cell, GameState, Level, RulesConfig } from '../rules/types.ts'
+
+/** `move` counts from 1 and leaves out shakes. Rows and columns in events count from 1. */
+export interface BadMove extends Cell { move: number; kind: 'exit' | 'topple' }
+
+export type GameEvent = { level: number; attempt: number } & (
+  | { type: 'level_start' }
+  | { type: 'tap'; row: number; col: number; result: TapOutcome['kind'] }
+  | { type: 'preview'; row: number; col: number; result: TapOutcome['kind'] }
+  | { type: 'topple'; count: number; topplesLeft: number; winnable: boolean }
+  | { type: 'lose'; reason: LossReason; carsLeft: number; badMove: BadMove | null }
+  | { type: 'win'; durationMs: number; topples: number; stars: number }
+  | { type: 'restart'; when: 'midgame' | 'after_loss' | 'after_win' }
+)
+
+/** `defer` must run the functions in the order it got them, now or later. */
+export interface SessionDeps {
+  emit: (event: GameEvent) => void
+  now: () => number
+  defer: (fn: () => void) => void
+}
+
+export interface TapResult { before: GameState; after: GameState; outcome: TapOutcome; status: GameStatus }
+
+type EventDetails<E = GameEvent> = E extends GameEvent ? Omit<E, 'level' | 'attempt'> : never
+
+const RESTART_WHEN = { playing: 'midgame', lost: 'after_loss', won: 'after_win' } as const
+
+/** One attempt at a level. */
+export class GameSession {
+  private readonly level: Level
+  private readonly attempt: number
+  private readonly deps: SessionDeps
+  private readonly solver = createSolver()
+  private readonly startedAt: number
+  private readonly guidedCar: number | null
+
+  private current: GameState
+  private currentStatus: GameStatus
+  private moves = 0
+  private topples = 0
+  private guidedTopples = 0
+
+  /** Only deferred work reads or writes these two, so they lag behind `current`. */
+  private winnable = true
+  private badMove: BadMove | null = null
+
+  constructor(level: Level, config: RulesConfig, attempt: number, deps: SessionDeps) {
+    this.level = level
+    this.attempt = attempt
+    this.deps = deps
+    this.current = createState(level, config)
+    this.currentStatus = getStatus(this.current)
+    this.guidedCar = this.current.cars.find(
+      (car) => car.row === level.guide?.row && car.col === level.guide.col,
+    )?.id ?? null
+    this.startedAt = deps.now()
+    deps.defer(() => this.emit({ type: 'level_start' }))
+  }
+
+  get state(): GameState { return this.current }
+
+  get status(): GameStatus { return this.currentStatus }
+
+  /** Null until the level is won. */
+  get stars(): 1 | 2 | 3 | null {
+    if (this.currentStatus.kind !== 'won') return null
+    return starsFor(this.topples - this.guidedTopples, this.level.par)
+  }
+
+  /** The car the hand points at, or null when there is no hand. */
+  get guideCarId(): number | null {
+    if (this.guidedCar === null || this.topples > 0) return null
+    return this.peek(this.guidedCar)?.kind === 'topple' ? this.guidedCar : null
+  }
+
+  /** What a tap on the car would do. Changes nothing. */
+  peek(carId: number): TapOutcome | null {
+    return applyTap(this.current, carId)?.outcome ?? null
+  }
+
+  /** Like `peek`, for a preview the player gets to see: logs it. Null, and no log, when a tap would do nothing. */
+  preview(carId: number): TapOutcome | null {
+    if (this.currentStatus.kind !== 'playing') return null
+    const car = this.current.cars.find((c) => c.id === carId)
+    const outcome = this.peek(carId)
+    if (!car || !outcome) return null
+    this.deps.defer(() => this.emit({ type: 'preview', row: car.row + 1, col: car.col + 1, result: outcome.kind }))
+    return outcome
+  }
+
+  /** Null when the car is not in the yard or the attempt is over; nothing is logged then. */
+  tap(carId: number): TapResult | null {
+    if (this.currentStatus.kind !== 'playing') return null
+    const before = this.current
+    const car = before.cars.find((c) => c.id === carId)
+    const result = applyTap(before, carId)
+    if (!car || !result) return null
+
+    const { state: after, outcome } = result
+    const wasGuided = this.guideCarId === carId
+    if (outcome.kind !== 'shake') this.moves++
+    if (outcome.kind === 'topple') {
+      this.topples++
+      if (wasGuided) this.guidedTopples++
+    }
+    this.current = after
+    this.currentStatus = getStatus(after)
+
+    this.logTap({ before, after, outcome, status: this.currentStatus }, { row: car.row + 1, col: car.col + 1 })
+    return { before, after, outcome, status: this.currentStatus }
+  }
+
+  /** Only logs: the caller starts a new session. */
+  logRestart(): void {
+    const when = RESTART_WHEN[this.currentStatus.kind]
+    this.deps.defer(() => this.emit({ type: 'restart', when }))
+  }
+
+  /** Reads everything about this move now: more taps can happen before the deferred work runs. */
+  private logTap({ before, after, outcome, status }: TapResult, cell: Cell): void {
+    const { moves: move, topples, stars } = this
+    const durationMs = this.deps.now() - this.startedAt
+
+    this.deps.defer(() => {
+      this.emit({ type: 'tap', ...cell, result: outcome.kind })
+      if (outcome.kind === 'shake') return
+
+      this.checkWinnable(before, after, { move, ...cell, kind: outcome.kind })
+      if (outcome.kind === 'topple') {
+        const { topplesLeft } = after
+        this.emit({ type: 'topple', count: outcome.toppled.length, topplesLeft, winnable: this.winnable })
+      }
+      if (status.kind === 'lost') {
+        const carsLeft = after.cars.length + after.slots.filter((car) => car !== null).length
+        this.emit({ type: 'lose', reason: status.reason, carsLeft, badMove: this.badMove })
+      }
+      if (stars !== null) this.emit({ type: 'win', durationMs, topples, stars })
+    })
+  }
+
+  /** Slow, so only for deferred work. Asks the solver nothing more once the game is lost. */
+  private checkWinnable(before: GameState, after: GameState, move: BadMove): void {
+    if (!this.winnable || this.solver.isWinnable(after)) return
+    this.winnable = false
+    // A level that could not be won from the start has no bad move.
+    if (this.solver.isWinnable(before)) this.badMove = move
+  }
+
+  private emit(details: EventDetails): void {
+    const { level, attempt } = this
+    this.deps.emit({ level: level.id, attempt, ...details })
+  }
+}
