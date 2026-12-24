@@ -11,10 +11,13 @@ import { parseLevels } from '../rules/level.ts'
 import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
+import { loadSettings, saveSettings } from '../session/settings.ts'
+import type { Settings } from '../session/settings.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
 import { Backdrop } from '../view/Backdrop.ts'
 import { BoardView } from '../view/BoardView.ts'
+import { Feedback } from '../view/Feedback.ts'
 import { HudView } from '../view/HudView.ts'
 import {
   carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
@@ -38,8 +41,11 @@ const visitStorage = openStorage('sessionStorage')
 const start = loadVisit(visitStorage, search, levels.length)
   ?? { session: createSessionId(), levelIndex: startLevelIndex, attempt: 1 }
 
+const localStore = openStorage('localStorage')
+const settings = loadSettings(localStore)
+
 // One log and one queue for the page: a scene restart must neither lose nor repeat events.
-const log = createEventLog(openStorage('localStorage'), { session: start.session, player }, Date.now)
+const log = createEventLog(localStore, { session: start.session, player }, Date.now)
 const deferred = createDeferQueue(DEFER_MS)
 window.addEventListener('pagehide', () => deferred.flush())
 // Android can end a hidden tab without `pagehide`.
@@ -63,12 +69,15 @@ export class Game extends Phaser.Scene {
   private board!: BoardView
   private hud!: HudView
   private overlay!: Overlay
+  private feedback!: Feedback
   private levelIndex!: number
   private attempt!: number
   private layout!: Layout
   private drawnSize = { width: 0, height: 0 }
   private isAnimating = false
   private levelShownAt = 0
+  /** The panel is drawn again after a resize, its sound belongs to the first time only. */
+  private isResultAnnounced = false
   /** By pointer id, in the order the fingers went down. No two are on the same car. */
   private readonly presses = new Map<number, Press>()
   /** The pointer whose preview is on screen. */
@@ -80,6 +89,7 @@ export class Game extends Phaser.Scene {
 
   preload() {
     // Sent after the last retry. The rest may still be loading, but the player need not wait for it.
+    // Sounds are not loaded here but by `Feedback`, so that a missing one never keeps the player out.
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, showLoadError)
     this.load.atlas('sprites', atlasUrl, atlasData)
     this.load.image('pavement', pavementUrl)
@@ -92,12 +102,16 @@ export class Game extends Phaser.Scene {
     if (!this.hasAssets()) return showLoadError()
     document.getElementById('loading')?.remove()
 
+    this.feedback = new Feedback(this, settings)
     this.backdrop = new Backdrop(this)
     this.hud = new HudView(this, {
       onRestart: (downTime) => {
         if (this.isLevelReady(downTime)) this.restart()
       },
       onExportLog: showLog ? exportLog : null,
+      settings,
+      onToggle: (key) => this.toggle(key),
+      canVibrate: this.feedback.canVibrate,
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)
@@ -138,6 +152,7 @@ export class Game extends Phaser.Scene {
   private showSession(): void {
     this.dropPresses()
     this.overlay.hide()
+    this.isResultAnnounced = false
     this.renderState()
     this.onSettled()
     this.levelShownAt = performance.now()
@@ -155,6 +170,13 @@ export class Game extends Phaser.Scene {
 
   private rewind(): void {
     if (this.session.rewind()) this.showSession()
+  }
+
+  private toggle(key: keyof Settings): void {
+    settings[key] = !settings[key]
+    saveSettings(localStore, settings)
+    this.hud.updateSwitches()
+    this.feedback.confirm(key)
   }
 
   /** Shows the preview once a press is long enough. It is drawn on the latest state, so animations end first. */
@@ -227,7 +249,8 @@ export class Game extends Phaser.Scene {
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
     this.isAnimating = true
-    animateOutcome(this, this.board, this.hud, result, this.layout, () => this.onSettled())
+    const { board, hud, feedback, layout } = this
+    animateOutcome({ scene: this, board, hud, feedback, result, layout, onDone: () => this.onSettled() })
   }
 
   /**
@@ -244,6 +267,8 @@ export class Game extends Phaser.Scene {
   private showResult(): void {
     const { status, stars } = this.session
     if (status.kind === 'playing') return
+    if (!this.isResultAnnounced) this.feedback.play(status.kind === 'won' ? 'win' : 'lose')
+    this.isResultAnnounced = true
 
     const { slots, bar } = this.layout
     const slotsBottom = slots.y + slots.height

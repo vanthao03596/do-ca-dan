@@ -1,9 +1,9 @@
 import Phaser from 'phaser'
 import type { GameState } from '../rules/types.ts'
+import type { Settings } from '../session/settings.ts'
 import { BikeView } from './BikeView.ts'
 import { addText, blink, BOXES, COLORS, drawBox } from './draw.ts'
 import { ALERT_MARK_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME } from './frames.ts'
-import type { IconName } from './frames.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { TEXT } from './messages.ts'
@@ -12,11 +12,18 @@ import { MIN_TOUCH_PIXELS } from './pixelScale.ts'
 export interface HudHandlers {
   /** `downTime` is when the finger went down. */
   onRestart: (downTime: number) => void
-  /** Null hides the export button. */
+  /** Null hides the export button. Otherwise it takes the place of both switches: the bar has no room for all. */
   onExportLog: (() => void) | null
+  /** Read again by every `updateSwitches`. */
+  settings: Settings
+  onToggle: (key: keyof Settings) => void
+  /** False hides the vibration switch. */
+  canVibrate: boolean
 }
 
-const BUTTON = { width: 86, height: 44, gap: 8 }
+const BUTTON = { width: 86, height: 44 }
+const SWITCH = { width: 44, height: 44 }
+const BUTTON_GAP = 8
 const PRESSED_DEPTH = 2
 /** From the middle of a button's face to that of its touch area, which so fills the bar and stays off the yard. */
 const TOUCH_OFFSET = -1
@@ -43,7 +50,9 @@ export class HudView {
   private readonly scene: Phaser.Scene
   private readonly root: Phaser.GameObjects.Container
   /** From right to left. Never drawn again: a finger can be down on one while the rest is. */
-  private readonly buttons: Phaser.GameObjects.Container[]
+  private readonly buttons: { view: Phaser.GameObjects.Container; width: number }[] = []
+  private readonly settings: Settings
+  private readonly switchIcons = new Map<keyof Settings, Phaser.GameObjects.Image>()
   private slotCars: (BikeView | undefined)[] = []
   private customers: Phaser.GameObjects.Image[] = []
   private topplesText!: Phaser.GameObjects.BitmapText
@@ -54,10 +63,24 @@ export class HudView {
   constructor(scene: Phaser.Scene, handlers: HudHandlers) {
     this.scene = scene
     this.root = scene.add.container()
-    this.buttons = [createButton(scene, TEXT.restart, BUTTON, handlers.onRestart)]
-    if (handlers.onExportLog) {
-      this.buttons.push(createButton(scene, TEXT.exportLog, BUTTON, handlers.onExportLog, false))
+    this.settings = handlers.settings
+    const { onRestart, onExportLog, onToggle, canVibrate } = handlers
+    this.addButton(TEXT.restart, BUTTON, onRestart)
+    if (onExportLog) {
+      this.addButton(TEXT.exportLog, BUTTON, onExportLog, false)
+      return
     }
+    const switches: (keyof Settings)[] = canVibrate ? ['sound', 'vibration'] : ['sound']
+    for (const key of switches) {
+      const icon = scene.add.image(0, 0, 'sprites', switchFrame(key, this.settings))
+      this.switchIcons.set(key, icon)
+      this.addButton(icon, SWITCH, () => onToggle(key))
+    }
+  }
+
+  /** Shows the settings as they are now. The buttons themselves stay. */
+  updateSwitches(): void {
+    for (const [key, icon] of this.switchIcons) icon.setFrame(switchFrame(key, this.settings))
   }
 
   /** Throws away everything drawn or moving and draws `state` again. Keeps the level number if none is given. */
@@ -99,6 +122,13 @@ export class HudView {
       const { x, y } = customerSpot(this.layout, index, pickable)
       return this.scene.add.image(x, y - CUSTOMER_MIDDLE, 'sprites', SMALL_ALERT_MARK_FRAME)
     }))
+  }
+
+  private addButton(
+    face: string | Phaser.GameObjects.Image, size: { width: number; height: number },
+    onTap: (downTime: number) => void, isMain = true,
+  ): void {
+    this.buttons.push({ view: createButton(this.scene, face, size, onTap, isMain), width: size.width })
   }
 
   /** The fence stands between the customers who can be picked up and the others. */
@@ -151,27 +181,36 @@ export class HudView {
     this.topplesText = addText(this.scene, left, middle, TEXT.topples(topplesLeft))
     this.root.add([addText(this.scene, left, middle - LINE_HEIGHT, TEXT.level(levelNumber)), this.topplesText])
 
-    const { width, gap } = BUTTON
-    const right = bar.x + bar.width - BAR_MARGIN - width / 2
-    this.buttons.forEach((button, index) => button.setPosition(right - index * (width + gap), middle))
+    let right = bar.x + bar.width - BAR_MARGIN
+    for (const { view, width } of this.buttons) {
+      view.setPosition(right - width / 2, middle)
+      right -= width + BUTTON_GAP
+    }
   }
+}
+
+function switchFrame(key: keyof Settings, settings: Settings): string {
+  return iconFrame(`${key}-${settings[key] ? 'on' : 'off'}`)
 }
 
 /**
  * A button whose face is centred on its own position. `onTap` gets the time the finger went down.
  * The touch area covers the face and is at least `MIN_TOUCH_PIXELS` wide and high, so leave room around a smaller face.
  * One that is not the main button of its row gets a calmer face.
+ * An image as its face becomes part of the button, which is then dark.
  */
 export function createButton(
-  scene: Phaser.Scene, face: string | { icon: IconName }, { width, height }: { width: number; height: number },
+  scene: Phaser.Scene, face: string | Phaser.GameObjects.Image, { width, height }: { width: number; height: number },
   onTap: (downTime: number) => void, isMain = true,
 ): Phaser.GameObjects.Container {
   const box = scene.add.graphics()
   // Centred on the lit part of the face: the box is thicker at the bottom.
   const label = typeof face === 'string'
     ? addText(scene, 0, -1, face, { color: COLORS.line }).setOrigin(0.5)
-    : scene.add.image(0, -1, 'sprites', iconFrame(face.icon))
+    : face.setPosition(0, -1)
   const labelY = label.y
+  const textColors = isMain ? BOXES.button : BOXES.quietButton
+  const colors = typeof face === 'string' ? textColors : BOXES.iconButton
   const touch = scene.add.zone(
     0, TOUCH_OFFSET, Math.max(width, MIN_TOUCH_PIXELS), Math.max(height, MIN_TOUCH_PIXELS),
   ).setInteractive()
@@ -180,8 +219,7 @@ export function createButton(
   const draw = (isPressed: boolean) => {
     const depth = isPressed ? PRESSED_DEPTH : 0
     drawBox(
-      box.clear(), { x: -width / 2, y: -height / 2 + depth, width, height: height - depth },
-      isMain ? BOXES.button : BOXES.quietButton,
+      box.clear(), { x: -width / 2, y: -height / 2 + depth, width, height: height - depth }, colors,
     )
     label.y = labelY + depth
   }

@@ -22,6 +22,8 @@ export const BOXES = {
   button: { fill: toNumber(palette.B[1]), light: toNumber(palette.B[2]), line: COLORS.line },
   /** For a button that must not draw the eye first. */
   quietButton: { fill: COLORS.yard, light: COLORS.cream, line: COLORS.line },
+  /** Dark, so that the cream icons stand out. */
+  iconButton: { fill: COLORS.road, light: toNumber(palette.metal[1]), line: COLORS.line },
 } satisfies Record<string, BoxColors>
 
 /** Bitmap text at the only size its font has, so that it stays on the pixel grid. */
