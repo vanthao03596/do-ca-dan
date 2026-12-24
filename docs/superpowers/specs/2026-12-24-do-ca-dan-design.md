@@ -37,23 +37,9 @@ Các ngưỡng trên là mức đề xuất cho nhóm thử 10 người, nên ch
 
 Mỗi lượt, người chơi chạm một xe. Xe ra được thì vào chỗ chờ, gặp khách cùng màu thì chở khách đi. Xe bị chặn thì có thể làm đổ cả hàng.
 
-*Diagram: Mỗi lần chạm dẫn tới xe đi, xe chờ hoặc cả hàng đổ (Kết quả của một lần chạm)*
+![Mỗi lần chạm dẫn tới xe đi, xe chờ hoặc cả hàng đổ](images/luot-cham.svg)
 
-Chạm một xe\
-Đường ra trống?\
-Vào chỗ chờ\
-Khớp màu khách?\
-Chở khách rời đi\
-Đứng chờ · đủ 3 xe chờ là thua\
-Đổ được không?\
-Cả hàng đổ · dịch 1 ô, trừ 1 lượt đổ\
-Rung, bấm còi · không mất gì\
-có\
-không\
-có\
-có\
-không\
-không
+*Kết quả của một lần chạm*
 
 | Mã | Yêu cầu | Mức |
 | --- | --- | --- |
@@ -74,11 +60,9 @@ không
 
 Cú đổ dời cả một hàng xe sang ô bên cạnh. Nó có thể mở đường cho xe này nhưng chắn đường xe khác, nên hướng húc quan trọng hơn số lần húc.
 
-*Diagram: Húc ngang làm cả hàng dịch một ô và mở đường cho xe phía dưới (Cú đổ dây chuyền, trước và sau)*
+![Húc ngang làm cả hàng dịch một ô và mở đường cho xe phía dưới](images/cu-do.svg)
 
-Trước khi húc · Xe xanh dương húc ngang hàng ba xe. · Xe xanh lá phía dưới đang bị chặn.\
-Đổ\
-Sau cú đổ · Ba xe dịch sang phải một ô, giữ nguyên hướng. · Xe xanh lá có đường ra thẳng.
+*Cú đổ dây chuyền, trước và sau*
 
 | Mã | Yêu cầu | Mức |
 | --- | --- | --- |
@@ -127,7 +111,9 @@ Sao tính theo **mức chuẩn**, tức số lần đổ ít nhất để qua m�
 
 Năm màn dưới đây đều giải được, đã kiểm bằng hai chương trình giải viết riêng (Python và C++). Màn 1 và 2 qua được mà không cần đổ. Từ màn 3, cú đổ là bắt buộc.
 
-*Diagram: Năm màn đi từ 8 xe không cần đổ tới 16 xe cần đổ hai lần (Bản đồ năm màn chơi thử)*
+![Năm màn đi từ 8 xe không cần đổ tới 16 xe cần đổ hai lần](images/nam-man.svg)
+
+*Bản đồ năm màn chơi thử*
 
 | Màn | Số xe | Số màu | Mức chuẩn (lần đổ) | Chạm bừa thắng | Biết nhìn màu thắng | Dạy người chơi điều gì |
 | --- | --- | --- | --- | --- | --- | --- |
