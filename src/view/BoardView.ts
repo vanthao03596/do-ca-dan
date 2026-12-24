@@ -94,7 +94,7 @@ export class BoardView {
     const step = forward(car.dir, cell)
     const size = cell * BODY_SIZE
     // Added first, so that every outline is below every ghost.
-    const outlines = this.scene.add.graphics().lineStyle(3, 0x9ca3af)
+    const outlines = this.scene.add.graphics().lineStyle(2, 0x9ca3af)
     this.preview.add(outlines)
     for (const toppled of state.cars.filter((c) => outcome.toppled.includes(c.id))) {
       const spot = cellCenter(this.layout, toppled)
@@ -115,7 +115,7 @@ export class BoardView {
   /** Outlines every car still in the yard. Lasts until the next `render`. */
   highlightCars(): void {
     const size = this.layout.cell * 0.92
-    const marks = this.scene.add.graphics().lineStyle(6, ALERT_COLOR)
+    const marks = this.scene.add.graphics().lineStyle(3, ALERT_COLOR)
     for (const { x, y } of this.cars.values()) {
       marks.strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
     }
@@ -134,7 +134,7 @@ export class BoardView {
     const size = cell * 0.92
     const mark = this.scene.add.graphics()
     if (edgeX === x && edgeY === y) {
-      mark.lineStyle(6, ALERT_COLOR).strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
+      mark.lineStyle(3, ALERT_COLOR).strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
     } else {
       const width = edgeX === x ? size : cell * 0.14
       const height = edgeY === y ? size : cell * 0.14

@@ -5,7 +5,7 @@ import type { TapResult } from '../session/GameSession.ts'
 import { BODY_SIZE, forward } from './BoardView.ts'
 import type { BoardView } from './BoardView.ts'
 import type { HudView } from './HudView.ts'
-import { slotCenter, slotSize } from './layout.ts'
+import { SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
 
 const DRIVE_MS = 220
@@ -14,8 +14,7 @@ const RAM_MS = 100
 const TOPPLE_MS = 150
 const SHAKE_MS = 180
 const SHAKES = 3
-/** 6 points on a 360-point screen. */
-const SHAKE_DISTANCE = 12
+const SHAKE_DISTANCE = 6
 
 type Outcome<K extends TapOutcome['kind']> = Extract<TapOutcome, { kind: K }>
 
@@ -90,7 +89,7 @@ function playExit(stage: Stage, { carId, path, slot, departures }: Outcome<'exit
   scene.tweens.add({
     targets: view, ...edge, duration: edgeMs, ease: 'Linear',
     onComplete: () => scene.tweens.add({
-      targets: view, ...parked, scale: slotSize(layout, before.slots.length) / layout.cell,
+      targets: view, ...parked, scale: SLOT_SIZE / layout.cell,
       duration: DRIVE_MS - edgeMs, ease: 'Linear', onComplete: () => depart(0),
     }),
   })

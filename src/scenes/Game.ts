@@ -1,4 +1,11 @@
 import Phaser from 'phaser'
+import pavementUrl from '../assets/pavement.png'
+import atlasData from '../assets/sprites.json'
+import atlasUrl from '../assets/sprites.png'
+import boldFontUrl from '../assets/ui-bold.png'
+import boldFontDataUrl from '../assets/ui-bold.xml?url'
+import fontUrl from '../assets/ui.png'
+import fontDataUrl from '../assets/ui.xml?url'
 import levelData from '../levels/levels.json'
 import { parseLevels } from '../rules/level.ts'
 import { createDeferQueue } from '../session/deferQueue.ts'
@@ -13,7 +20,7 @@ import {
 } from '../view/input.ts'
 import { computeLayout } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
-import { lossMessage } from '../view/messages.ts'
+import { lossMessage, TEXT } from '../view/messages.ts'
 import { Overlay } from '../view/Overlay.ts'
 
 /** Long enough for a tap to show on screen before the solver runs. */
@@ -69,7 +76,20 @@ export class Game extends Phaser.Scene {
     super('Game')
   }
 
+  preload() {
+    // Sent after the last retry. The rest may still be loading, but the player need not wait for it.
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, showLoadError)
+    this.load.atlas('sprites', atlasUrl, atlasData)
+    this.load.image('pavement', pavementUrl)
+    this.load.bitmapFont('ui', fontUrl, fontDataUrl)
+    this.load.bitmapFont('ui-bold', boldFontUrl, boldFontDataUrl)
+  }
+
   create() {
+    // Phaser gets here even when files failed.
+    if (!this.hasAssets()) return showLoadError()
+    document.getElementById('loading')?.remove()
+
     this.hud = new HudView(this, {
       onRestart: (downTime) => {
         if (this.isLevelReady(downTime)) this.restart()
@@ -90,6 +110,12 @@ export class Game extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this)
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
     })
+  }
+
+  /** Also false for a file that arrived but was broken, for which the loader sends no error. */
+  private hasAssets(): boolean {
+    return ['sprites', 'pavement'].every((key) => this.textures.exists(key))
+      && ['ui', 'ui-bold'].every((key) => this.cache.bitmapFont.exists(key))
   }
 
   /** Drops everything of the game before it, at any moment. */
@@ -256,6 +282,12 @@ export class Game extends Phaser.Scene {
     this.board.render(state, this.layout)
     this.hud.render(state, this.layout, levels[this.levelIndex].id)
   }
+}
+
+/** Plain page text: the pixel font may be what is missing. */
+function showLoadError(): void {
+  const loading = document.getElementById('loading')
+  if (loading) loading.textContent = TEXT.loadError
 }
 
 /** Needs neither the clipboard nor sharing: both are missing on plain HTTP, which phone tests use. */

@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
 import type { Color, GameState } from '../rules/types.ts'
 import { createCar } from './BoardView.ts'
-import { customerSpot, slotCenter, slotSize } from './layout.ts'
+import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { ALERT_COLOR, drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
 
@@ -12,10 +12,12 @@ export interface HudHandlers {
   onExportLog: (() => void) | null
 }
 
-export const FONT = { fontFamily: 'Arial, sans-serif', color: '#ffffff', padding: { x: 2, y: 6 } }
-/** 96 is 48 points on a 360-point screen; a touch area must be at least 44. */
-const BUTTON = { width: 172, height: 96, gap: 16 }
-const BAR_MARGIN = 24
+export const FONT = { fontFamily: 'Arial, sans-serif', color: '#ffffff', padding: { x: 1, y: 3 } }
+/** At least 44 points high on a phone; a touch area must not be smaller. */
+const BUTTON = { width: 86, height: 48, gap: 8 }
+const BAR_MARGIN = 12
+/** How far above the feet the middle of a customer is. */
+const CUSTOMER_MIDDLE = 20
 const DASHES_PER_SIDE = 5
 
 /** Everything around the yard: customers, waiting slots and the bottom bar. */
@@ -72,15 +74,12 @@ export class HudView {
   /** Outlines the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
   highlightSlots(): void {
     const { slots, pickable } = this.state
-    const marks = this.scene.add.graphics().lineStyle(6, ALERT_COLOR)
-    const size = slotSize(this.layout, slots.length)
+    const marks = this.scene.add.graphics().lineStyle(3, ALERT_COLOR)
     slots.forEach((_, slot) => {
       const { x, y } = slotCenter(this.layout, slot, slots.length)
-      marks.strokeRect(x - size / 2, y - size / 2, size, size)
+      marks.strokeRect(x - SLOT_SIZE / 2, y - SLOT_SIZE / 2, SLOT_SIZE, SLOT_SIZE)
     })
-    this.customers.slice(0, pickable).forEach(({ x, y }, index) => {
-      marks.strokeCircle(x, y, customerSpot(this.layout, index, pickable).size / 2 + 2)
-    })
+    for (const { x, y } of this.customers.slice(0, pickable)) marks.strokeCircle(x, y, CUSTOMER_WIDTH / 2 + 1)
     this.root.add(marks)
   }
 
@@ -88,39 +87,38 @@ export class HudView {
     const right = layout.queue.x + layout.queue.width
     this.customers = []
     for (const [index, color] of queue.entries()) {
-      const { x, y, size, alpha } = customerSpot(layout, index, pickable)
-      if (x + size / 2 > right) break
-      this.customers.push(this.createCustomer(color, x, y, size).setAlpha(alpha))
+      const { x, y, isFront } = customerSpot(layout, index, pickable)
+      if (x + CUSTOMER_WIDTH / 2 > right) break
+      this.customers.push(this.createCustomer(color, x, y - CUSTOMER_MIDDLE).setAlpha(isFront ? 1 : 0.7))
     }
     this.root.add(this.customers)
   }
 
-  private createCustomer(color: Color, x: number, y: number, size: number): Phaser.GameObjects.Container {
+  private createCustomer(color: Color, x: number, y: number): Phaser.GameObjects.Container {
     const g = this.scene.add.graphics()
-    g.fillStyle(PALETTE[color].fill).fillCircle(0, 0, size / 2)
-    drawSymbol(g, color, 0, 0, size * 0.42)
+    g.fillStyle(PALETTE[color].fill).fillCircle(0, 0, CUSTOMER_WIDTH / 2)
+    drawSymbol(g, color, 0, 0, CUSTOMER_WIDTH * 0.42)
     return this.scene.add.container(x, y, g)
   }
 
   private renderSlots({ slots }: GameState, layout: Layout): void {
-    const size = slotSize(layout, slots.length)
     const isLastFree = slots.filter((car) => car === null).length === 1
 
     this.slotCars = slots.map((car, slot) => {
       const { x, y } = slotCenter(layout, slot, slots.length)
       const ground = this.scene.add.graphics({ x, y })
-      ground.fillStyle(YARD_COLOR).fillRect(-size / 2, -size / 2, size, size)
+      ground.fillStyle(YARD_COLOR).fillRect(-SLOT_SIZE / 2, -SLOT_SIZE / 2, SLOT_SIZE, SLOT_SIZE)
       this.root.add(ground)
 
       if (car) {
         // Its row and column are still those of the yard, so the slot gives the place.
-        const view = createCar(this.scene, car, x, y, size)
+        const view = createCar(this.scene, car, x, y, SLOT_SIZE)
         this.root.add(view)
         return view
       }
 
       const outline = this.scene.add.graphics({ x, y })
-      strokeDashedSquare(outline, size)
+      strokeDashedSquare(outline, SLOT_SIZE)
       this.root.add(outline)
       if (isLastFree) {
         this.scene.tweens.add({
@@ -134,9 +132,9 @@ export class HudView {
   private renderBar({ topplesLeft }: GameState, bar: Rect, levelNumber: number): void {
     const left = bar.x + BAR_MARGIN
     const middle = bar.y + bar.height / 2
-    this.topplesText = this.scene.add.text(left, middle, `Lượt đổ: ${topplesLeft}`, { ...FONT, fontSize: 36 })
+    this.topplesText = this.scene.add.text(left, middle, `Lượt đổ: ${topplesLeft}`, { ...FONT, fontSize: 18 })
     this.root.add([
-      this.scene.add.text(left, middle, `Màn ${levelNumber}`, { ...FONT, fontSize: 32 }).setOrigin(0, 1),
+      this.scene.add.text(left, middle, `Màn ${levelNumber}`, { ...FONT, fontSize: 16 }).setOrigin(0, 1),
       this.topplesText.setOrigin(0, 0),
     ])
 
@@ -151,8 +149,8 @@ export function createButton(
   scene: Phaser.Scene, label: string, { width, height }: { width: number; height: number },
   onTap: (downTime: number) => void,
 ): Phaser.GameObjects.Container {
-  const face = scene.add.rectangle(0, 0, width, height, 0x4b5563).setRounded(16).setInteractive()
-  const text = scene.add.text(0, 0, label, { ...FONT, fontSize: 32 }).setOrigin(0.5)
+  const face = scene.add.rectangle(0, 0, width, height, 0x4b5563).setRounded(8).setInteractive()
+  const text = scene.add.text(0, 0, label, { ...FONT, fontSize: 16 }).setOrigin(0.5)
 
   // By pointer id, when each finger last went down on this button.
   const downTimes = new Map<number, number>()
@@ -170,7 +168,7 @@ export function createButton(
 function strokeDashedSquare(g: Phaser.GameObjects.Graphics, size: number): void {
   const half = size / 2
   const dash = size / (2 * DASHES_PER_SIDE - 1)
-  g.lineStyle(4, 0x9ca3af)
+  g.lineStyle(2, 0x9ca3af)
   for (let i = 0; i < DASHES_PER_SIDE; i++) {
     const from = -half + 2 * i * dash
     const to = from + dash
