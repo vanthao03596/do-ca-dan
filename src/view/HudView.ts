@@ -59,6 +59,8 @@ export class HudView {
   private readonly switchIcons = new Map<keyof Settings, Phaser.GameObjects.Image>()
   private slotCars: (BikeView | undefined)[] = []
   private customers: Phaser.GameObjects.Image[] = []
+  /** By the same index. Not part of the customers: they stay on the ground when one bobs. */
+  private customerShadows: Phaser.GameObjects.Graphics[] = []
   private topplesText!: Phaser.GameObjects.BitmapText
   private state!: GameState
   private layout!: Layout
@@ -106,7 +108,7 @@ export class HudView {
 
   /** Takes over a bike from the yard that has reached its slot, so that it is drawn among the customers. */
   park(bike: BikeView, slot: number): void {
-    this.root.add(bike)
+    this.root.add(bike.setGround('road'))
     this.slotCars[slot] = bike
   }
 
@@ -117,8 +119,12 @@ export class HudView {
     return rider
   }
 
-  /** Undefined for customers too far back to be drawn. */
-  customer(index: number): Phaser.GameObjects.Image | undefined {
+  /**
+   * The customer at this place of the drawn queue, who is about to jump: his shadow goes away.
+   * Undefined for customers too far back to be drawn.
+   */
+  liftCustomer(index: number): Phaser.GameObjects.Image | undefined {
+    this.customerShadows[index]?.destroy()
     return this.customers[index]
   }
 
@@ -152,14 +158,15 @@ export class HudView {
   private renderCustomers({ queue, pickable }: GameState, layout: Layout): void {
     const right = layout.queue.x + layout.queue.width
     this.customers = []
-    // They stay on the ground: a customer still hops onto a bike.
-    const shadows = this.scene.add.graphics()
+    this.customerShadows = []
     for (const [index, color] of queue.entries()) {
       const { x, y, isFront } = customerSpot(layout, index, pickable)
       if (x + CUSTOMER_WIDTH / 2 > right) break
       const customer = this.scene.add.image(x, y, 'sprites', customerFrame(color, 'stand')).setOrigin(0.5, 1)
       this.customers.push(customer)
-      drawShadow(shadows, x, y - 1, CUSTOMER_SHADOW.width, 'pavement', CUSTOMER_SHADOW.height)
+      const shadow = this.scene.add.graphics()
+      drawShadow(shadow, x, y - 1, CUSTOMER_SHADOW.width, 'pavement', CUSTOMER_SHADOW.height)
+      this.customerShadows.push(shadow)
       if (isFront) {
         this.scene.tweens.add({
           targets: customer, y: y - 1, duration: BOB_MS, delay: index * BOB_MS / 2, yoyo: true, repeat: -1,
@@ -171,7 +178,9 @@ export class HudView {
     const fence = this.scene.add.tileSprite(
       0, layout.queue.y + FENCE.top, this.scene.scale.width, FENCE.height, 'sprites', FENCE_FRAME,
     ).setOrigin(0)
-    this.root.add([shadows, ...this.customers.slice(pickable), fence, ...this.customers.slice(0, pickable)])
+    this.root.add([
+      ...this.customerShadows, ...this.customers.slice(pickable), fence, ...this.customers.slice(0, pickable),
+    ])
   }
 
   private renderSlots({ slots }: GameState, layout: Layout): void {

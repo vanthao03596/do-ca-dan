@@ -111,14 +111,15 @@ function playExit(stage: Stage, outcome: Outcome<'exit'>, convoyAt: number | nul
 /** One after another. Every bike that leaves waits in its slot by now. */
 function playDepartures(stage: Stage, { departures }: Outcome<'exit'>, convoyAt: number | null): void {
   const { hud, before, finish } = stage
-  // Customers still in the queue, so that each `queueIndex` finds the right one.
-  const queue = before.queue.map((color, index) => ({ color, customer: hud.customer(index) }))
+  // Customers still in the queue with their drawn places, so that each `queueIndex` finds the right one.
+  const queue = before.queue.map((color, place) => ({ color, place }))
 
   const depart = (index: number) => {
     const departure = departures[index]
     if (!departure) return finish()
     const bike = hud.slotCar(departure.slot)!
-    const [{ color, customer }] = queue.splice(departure.queueIndex, 1)
+    const [{ color, place }] = queue.splice(departure.queueIndex, 1)
+    const customer = hud.liftCustomer(place)
     const rideOff = () => {
       bike.seat(color).setGround(null)
       const next = () => depart(index + 1)

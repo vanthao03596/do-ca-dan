@@ -87,7 +87,7 @@ export class Backdrop {
     kerb.fillStyle(COLORS.cream).fillRect(0, kerbY, width, 1)
     kerb.fillStyle(COLORS.kerb).fillRect(0, kerbY + 1, width, KERB_HEIGHT - 1)
     kerb.fillStyle(SHADES.road).fillRect(0, slots.y + KERB_FACE, width, KERB_SHADE)
-    kerb.fillStyle(SHADES.yard).fillRect(0, slots.y, width, KERB_FACE)
+    kerb.fillStyle(COLORS.kerbFace).fillRect(0, slots.y, width, KERB_FACE)
     for (let x = KERB_STONE.first; x < width; x += KERB_STONE.length) {
       kerb.fillRect(x, kerbY + 1, 1, KERB_HEIGHT - 1)
     }

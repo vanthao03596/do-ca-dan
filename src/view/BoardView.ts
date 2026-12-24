@@ -34,7 +34,8 @@ export class BoardView {
   private readonly pressed = new Set<number>()
   private preview: Phaser.GameObjects.Container | null = null
   private hand: Phaser.GameObjects.Image | null = null
-  private guard: Phaser.GameObjects.Image | null = null
+  /** The parking guard above his shadow. Empty while he is not there. */
+  private guard: (Phaser.GameObjects.Graphics | Phaser.GameObjects.Image)[] = []
   private lastReaction = ''
 
   constructor(scene: Phaser.Scene) {
@@ -49,7 +50,7 @@ export class BoardView {
     this.cars.clear()
     this.preview = null
     this.hand = null
-    this.guard = null
+    this.guard = []
     this.layout = layout
 
     this.root.add(this.createGround(state, layout))
@@ -168,7 +169,7 @@ export class BoardView {
     this.hand = this.scene.add.image(car.x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
     this.hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : this.hand.height)
     this.root.add(this.hand)
-    if (this.guard) this.root.bringToTop(this.guard)
+    for (const part of this.guard) this.root.bringToTop(part)
     this.scene.tweens.add({
       targets: this.hand, y: y + side * HAND_BOB, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
     })
@@ -187,15 +188,15 @@ export class BoardView {
     const shadow = this.scene.add.graphics()
     drawShadow(shadow, x, feet - 1, GUARD_SHADOW.width, 'yard', GUARD_SHADOW.height)
     const guard = this.scene.add.image(x, feet, 'sprites', frame).setOrigin(0.5, 1)
-    this.guard = guard
-    this.root.add([shadow, guard])
+    this.guard = [shadow, guard]
+    this.root.add(this.guard)
     this.scene.tweens.add({
       targets: guard, y: feet - REACTION_HOP, duration: REACTION_MS / REACTION_HOPS / 2, ease: 'Quad.easeOut',
       yoyo: true, repeat: REACTION_HOPS - 1,
       onComplete: () => {
         shadow.destroy()
         guard.destroy()
-        this.guard = null
+        this.guard = []
       },
     })
   }

@@ -15,6 +15,8 @@ export const COLORS = {
   line: toNumber(palette.line[0]),
   cream: toNumber(palette.cream[0]),
   kerb: YARD_LIGHT,
+  /** The side of the street kerb and the joints between its stones. */
+  kerbFace: YARD_SHADE,
   wood: WOOD,
   alert: toNumber(palette.alert[0]),
 }
