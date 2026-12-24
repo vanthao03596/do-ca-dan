@@ -27,6 +27,8 @@ import type { Layout } from '../view/layout.ts'
 import { lossMessage, TEXT } from '../view/messages.ts'
 import { Overlay } from '../view/Overlay.ts'
 
+/** Sent by the events of the game, once, when the first level has been drawn. Never when loading failed. */
+export const SHOWN_EVENT = 'shown'
 /** Long enough for a tap to show on screen before the solver runs. */
 const DEFER_MS = 250
 const LOG_FILE = 'do-ca-dan-log.json'
@@ -127,6 +129,7 @@ export class Game extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this)
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
     })
+    this.game.events.once(Phaser.Core.Events.POST_RENDER, () => this.game.events.emit(SHOWN_EVENT))
   }
 
   /** Also false for a file that arrived but was broken, for which the loader sends no error. */

@@ -3,6 +3,10 @@ import type { Plugin } from 'vite'
 /** First download limit (T-07). */
 const MAX_BYTES = 5 * 1024 * 1024
 
+/** How long a page may take to arrive when there is a stored one to show instead. */
+const PAGE_WAIT_MS = 3000
+const WORKER_FILE = 'sw.js'
+
 interface BuiltFile { name: string, size: number }
 
 /** Adds a service worker to the build, so the game plays without a network after the first visit. */
@@ -10,34 +14,50 @@ export function offline(): Plugin {
   return {
     name: 'offline',
     apply: 'build',
-    // After Vite's own plugins, so that index.html is in the bundle too.
-    enforce: 'post',
-    async generateBundle(_, bundle) {
-      const files = ['./', 'favicon.svg', ...Object.keys(bundle).sort()]
-      // The other names carry a hash of their content; index.html does not, so its text counts as well.
-      const page = bundle['index.html']
-      const pageText = page?.type === 'asset' ? String(page.source) : ''
-      const version = await versionOf([...files, pageText])
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource(files, version) })
-    },
-    // Reads the folder and not the bundle, because files from public/ are only in the folder.
+    // Reads the folder and not the bundle: only the folder has the files from public/, and a listed file
+    // that is missing would fail the install.
     async writeBundle({ dir }) {
       const { fs } = this
-      const list = async (folder: string): Promise<BuiltFile[]> => {
+      const list = async (folder: string): Promise<string[]> => {
         const entries = await fs.readdir(folder, { withFileTypes: true })
         const found = entries.map(async (entry) => {
-          const name = `${folder}/${entry.name}`
-          return entry.isDirectory() ? list(name) : [{ name, size: (await fs.stat(name)).size }]
+          const path = `${folder}/${entry.name}`
+          return entry.isDirectory() ? list(path) : [path]
         })
         return (await Promise.all(found)).flat()
       }
-      assertDownloadSize(await list(dir!))
+      const read = async (path: string) => {
+        const bytes = await fs.readFile(path)
+        return { name: path.slice(dir!.length + 1), size: bytes.length, hash: await hashOf(bytes) }
+      }
+      const files = await Promise.all((await list(dir!)).sort().map(read))
+      const stored = files.filter(({ name }) => isStored(name))
+      // Not every name carries a hash of its content, so the content counts as well.
+      const version = await versionOf(stored.flatMap(({ name, hash }) => [name, hash]))
+      const worker = serviceWorkerSource(filesToStore(files.map(({ name }) => name)), version)
+      await fs.writeFile(`${dir}/${WORKER_FILE}`, worker)
+      assertDownloadSize([...files, { name: WORKER_FILE, size: new TextEncoder().encode(worker).length }])
     },
   }
 }
 
+/** The addresses the worker stores, for the files of a build. './' is the page itself. */
+export function filesToStore(names: string[]): string[] {
+  const addresses = names.filter(isStored).map((name) => encodeURI(name).replace(/[?#]/g, encodeURIComponent))
+  return ['./', ...addresses.sort()]
+}
+
+/** GitHub Pages does not get files whose name starts with a dot. */
+function isStored(name: string): boolean {
+  return name !== WORKER_FILE && !name.split('/').some((part) => part.startsWith('.'))
+}
+
 export async function versionOf(parts: string[]): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parts)))
+  return hashOf(new TextEncoder().encode(JSON.stringify(parts)))
+}
+
+async function hashOf(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))
   return [...new Uint8Array(digest, 0, 8)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
@@ -69,9 +89,8 @@ self.addEventListener('activate', (event) => event.waitUntil(activate()))
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
-  if (request.method !== 'GET' || new URL(request.url).origin !== new URL(PAGE).origin) return
-  if (request.mode === 'navigate') event.respondWith(answerPage(request))
-  else if (FILES.includes(request.url)) event.respondWith(answerFile(request))
+  if (request.method !== 'GET' || !request.url.startsWith(PAGE)) return
+  event.respondWith(request.mode === 'navigate' ? answerPage(request) : answerFile(request))
 })
 
 async function install() {
@@ -82,23 +101,27 @@ async function install() {
 }
 
 async function activate() {
-  const names = await caches.keys()
-  await Promise.all(names.filter((name) => name.startsWith(PREFIX) && name !== STORE).map((name) => caches.delete(name)))
+  const names = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== STORE)
+  // The latest one stays: a page of that version may still be loading, and the server no longer has its files.
+  await Promise.all(names.slice(0, -1).map((name) => caches.delete(name)))
   await self.clients.claim()
 }
 
 async function answerPage(request) {
-  try {
-    return await fetch(request, { cache: 'no-cache' })
-  } catch (error) {
-    const stored = await caches.match(PAGE, { cacheName: STORE })
-    if (stored) return stored
-    throw error
-  }
+  const stored = await caches.match(PAGE, { cacheName: STORE }).catch(() => undefined)
+  const fresh = fetch(request, { cache: 'no-cache' })
+  if (!stored) return fresh
+  // A bad connection can hang without an error, and a broken server still answers.
+  const usable = fresh.then((response) => response.status < 500 ? response : stored, () => stored)
+  const late = new Promise((resolve) => setTimeout(resolve, ${PAGE_WAIT_MS}, stored))
+  return Promise.race([usable, late])
 }
 
 async function answerFile(request) {
-  return (await caches.match(request.url, { cacheName: STORE })) ?? fetch(request)
+  return (await caches.match(request.url, { cacheName: STORE }))
+    // For a page of the version before.
+    ?? (await caches.match(request.url))
+    ?? fetch(request)
 }
 `
 }

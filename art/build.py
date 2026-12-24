@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src/assets/ from the drawings in art/: the sprite atlas, two bitmap fonts and the pavement tile.
+"""Builds src/assets/ from the drawings in art/: the sprite atlas, two bitmap fonts, the pavement tile and the icon.
 
 Run it from anywhere: python3 art/build.py
 The same input gives the same bytes. It stops with an error when a frame breaks the pixel rules.
@@ -84,6 +84,8 @@ ATLAS_MAX = 2048
 GAP = 1
 PREVIEW_WIDTH = 9 * (BIKE_FRAME + GAP) + GAP
 PREVIEW_SCALE = 4
+# The icon of the browser tab.
+ICON_SCALE = 4
 
 FONT_SIZE = 16
 LINE_HEIGHT = 18
@@ -402,6 +404,15 @@ def write_preview(frames):
     ground.convert('RGB').resize(size, Image.Resampling.NEAREST).save(ART / 'xem-truoc.png')
 
 
+def write_icon(badges):
+    """The orange bike from the front, without its beam."""
+    bike = swap_ramp(read_picture(f'xe/{BIKE_FILES["front"]}', (BIKE_SIZE, BIKE_SIZE), BIKE_GROUPS), 'A', 'B')
+    icon = with_badge(bike, badges['B'], BADGE_CENTER['front'])
+    check_frame('icon', icon)
+    size = (BIKE_SIZE * ICON_SCALE, BIKE_SIZE * ICON_SCALE)
+    icon.resize(size, Image.Resampling.NEAREST).save(ASSETS / 'icon.png')
+
+
 # --- Fonts ---
 
 def font_chars():
@@ -467,6 +478,7 @@ def main():
     ASSETS.mkdir(parents=True, exist_ok=True)
     write_atlas(frames)
     pavement.save(ASSETS / 'pavement.png')
+    write_icon(badges)
     write_font('ui', bold=False)
     write_font('ui-bold', bold=True)
     write_preview(frames)

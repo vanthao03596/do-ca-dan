@@ -62,7 +62,7 @@ export class GameSession {
   /** The latest departures in a row of one colour, over all taps, that are not yet part of a convoy. */
   private streak: { color: Color; count: number } | null = null
 
-  /** Deferred work sets these three, so they lag behind `current`. */
+  /** Deferred work sets these three, so they lag behind `current`. `rewind` resets them at once. */
   private winnable = true
   private spoiled: { by: BadMove; before: Snapshot } | null = null
   /** The deferred work of the losing move is done, so nothing older is still waiting. */

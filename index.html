@@ -2,9 +2,24 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/src/assets/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Đổ Cả Dàn</title>
+    <script>
+      // The game reports what it cannot load, but not when its own script is what fails.
+      window.addEventListener('error', ({ target }) => {
+        // The icon sends this event too, and the game runs without it.
+        if (target.type !== 'module') return
+        const show = () => {
+          const loading = document.getElementById('loading')
+          // The same text as `TEXT.loadError`.
+          if (loading) loading.textContent = 'Không tải được hình. Kiểm tra mạng rồi tải lại trang.'
+        }
+        show()
+        // It can fail before the browser has read the text on the page.
+        document.addEventListener('DOMContentLoaded', show)
+      }, true)
+    </script>
   </head>
   <body>
     <div id="game-container"><p id="loading">Đang tải…</p></div>
