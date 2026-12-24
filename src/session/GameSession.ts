@@ -4,7 +4,7 @@ import { getStatus, starsFor } from '../rules/status.ts'
 import type { GameStatus, LossReason } from '../rules/status.ts'
 import { applyTap } from '../rules/tap.ts'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { Cell, GameState, Level, RulesConfig } from '../rules/types.ts'
+import type { Cell, Color, GameState, Level, RulesConfig } from '../rules/types.ts'
 
 /** `move` counts from 1 and leaves out shakes. Rows and columns in events count from 1. */
 export interface BadMove extends Cell { move: number; kind: 'exit' | 'topple' }
@@ -28,13 +28,21 @@ export interface SessionDeps {
   defer: (fn: () => void) => void
 }
 
-export interface TapResult { before: GameState; after: GameState; outcome: TapOutcome; status: GameStatus }
+export interface TapResult {
+  before: GameState
+  after: GameState
+  outcome: TapOutcome
+  status: GameStatus
+  /** Index in `outcome.departures` of the bike that completes a convoy, three of one colour in a row (L-10). */
+  convoyAt: number | null
+}
 
 type EventDetails<E = GameEvent> = E extends GameEvent ? Omit<E, 'level' | 'attempt'> : never
 
 /** Everything a move changes, as it was at the tap. */
 interface Snapshot { state: GameState; moves: number; topples: number; guidedTopples: number }
 
+const CONVOY_SIZE = 3
 const RESTART_WHEN = { playing: 'midgame', lost: 'after_loss', won: 'after_win' } as const
 
 /** One attempt at a level. */
@@ -51,6 +59,8 @@ export class GameSession {
   private moves = 0
   private topples = 0
   private guidedTopples = 0
+  /** The latest departures in a row of one colour, over all taps, that are not yet part of a convoy. */
+  private streak: { color: Color; count: number } | null = null
 
   /** Deferred work sets these three, so they lag behind `current`. */
   private winnable = true
@@ -124,7 +134,11 @@ export class GameSession {
     this.current = after
     this.currentStatus = getStatus(after)
 
-    const tapped = { before, after, outcome, status: this.currentStatus }
+    const convoyAt = outcome.kind === 'exit'
+      // The tapped car was not in a slot yet.
+      ? this.findConvoy(outcome.departures.map(({ slot }) => (before.slots[slot] ?? car).color))
+      : null
+    const tapped = { before, after, outcome, status: this.currentStatus, convoyAt }
     this.logTap(tapped, { row: car.row + 1, col: car.col + 1 }, snapshot)
     return tapped
   }
@@ -138,6 +152,7 @@ export class GameSession {
     this.moves = before.moves
     this.topples = before.topples
     this.guidedTopples = before.guidedTopples
+    this.streak = null
     this.winnable = true
     this.spoiled = null
     this.isLossLogged = false
@@ -149,6 +164,18 @@ export class GameSession {
   logRestart(): void {
     const when = RESTART_WHEN[this.currentStatus.kind]
     this.deps.defer(() => this.emit({ type: 'restart', when }))
+  }
+
+  /** Counts the departures of one tap. Returns the index of the first that completes a convoy, or null. */
+  private findConvoy(colors: Color[]): number | null {
+    let convoyAt: number | null = null
+    for (const [index, color] of colors.entries()) {
+      const count = this.streak?.color === color ? this.streak.count + 1 : 1
+      const isConvoy = count === CONVOY_SIZE
+      this.streak = isConvoy ? null : { color, count }
+      if (isConvoy) convoyAt ??= index
+    }
+    return convoyAt
   }
 
   /** Reads everything about this move now: more taps can happen before the deferred work runs. */

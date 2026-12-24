@@ -57,6 +57,11 @@ export class BikeView extends Phaser.GameObjects.Container {
     return this
   }
 
+  /** The top middle of a customer who sits on the bike, once it faces right. */
+  get riderTop(): { x: number; y: number } {
+    return { x: this.x, y: this.y + RIDER.y - FRAME_SIZE / 2 }
+  }
+
   setPressed(isPressed: boolean): this {
     this.sinking.y = isPressed ? PRESSED_DEPTH : 0
     this.mark.setVisible(isPressed)

@@ -70,6 +70,14 @@ export function customerSpot(
   }
 }
 
+/**
+ * The heights of a jump from `from` down to `to`, as the three points of a quadratic Bézier curve.
+ * Its top lies `rise` above `from`.
+ */
+export function hopCurve(from: number, to: number, rise: number): [number, number, number] {
+  return [from, from - rise - Math.sqrt(rise * (rise + to - from)), to]
+}
+
 /** The squares that mark a way from one point to another, straight across or straight up and down. */
 export function trailSquares(from: { x: number; y: number }, to: { x: number; y: number }): Rect[] {
   const length = Math.abs(to.x - from.x) + Math.abs(to.y - from.y)

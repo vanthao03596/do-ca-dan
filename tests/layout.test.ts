@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { createState } from '../src/rules/level.ts'
 import {
-  cellCenter, computeLayout, customerSpot, edgeBar, SLOT_SIZE, slotCenter, trailSquares,
+  cellCenter, computeLayout, customerSpot, edgeBar, hopCurve, SLOT_SIZE, slotCenter, trailSquares,
 } from '../src/view/layout.ts'
 import { MIN_TOUCH_PIXELS } from '../src/view/pixelScale.ts'
 import { game } from './helpers.ts'
@@ -86,4 +86,12 @@ test('the bar for a cell outside the yard lies on the edge it shares with the ya
   expect(edgeBar(l, { row: -1, col: 3 })).toEqual({ x: x + 3 * l.cell, y: y - 2, width: l.cell, height: 4 })
   expect(edgeBar(l, { row: 6, col: 0 })).toEqual({ x, y: y + height - 2, width: l.cell, height: 4 })
   expect(edgeBar(l, { row: 5, col: 6 })).toBeNull()
+})
+
+test.each([12, 4])('a jump rises %i above where it starts and lands on its goal', (rise) => {
+  const [from, middle, to] = hopCurve(52, 95, rise)
+  const heights = Array.from({ length: 1001 }, (_, i) => i / 1000)
+    .map((t) => (1 - t) ** 2 * from + 2 * t * (1 - t) * middle + t ** 2 * to)
+  expect(Math.min(...heights)).toBeCloseTo(52 - rise, 2)
+  expect([heights[0], heights.at(-1)]).toEqual([52, 95])
 })

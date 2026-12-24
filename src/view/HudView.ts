@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import type { GameState } from '../rules/types.ts'
+import type { Color, GameState } from '../rules/types.ts'
 import type { Settings } from '../session/settings.ts'
 import { BikeView } from './BikeView.ts'
 import { addText, blink, BOXES, COLORS, drawBox } from './draw.ts'
@@ -98,6 +98,19 @@ export class HudView {
 
   slotCar(slot: number): BikeView | undefined {
     return this.slotCars[slot]
+  }
+
+  /** Takes over a bike from the yard that has reached its slot, so that it is drawn among the customers. */
+  park(bike: BikeView, slot: number): void {
+    this.root.add(bike)
+    this.slotCars[slot] = bike
+  }
+
+  /** A bike with its customer, on top of everything here. Only for show: the next `render` removes it. */
+  addRider(color: Color, x: number, y: number): BikeView {
+    const rider = new BikeView(this.scene, { color, dir: '>' }, x, y).seat(color)
+    this.root.add(rider)
+    return rider
   }
 
   /** Undefined for customers too far back to be drawn. */

@@ -1,19 +1,26 @@
 import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { Dir, GameState } from '../rules/types.ts'
+import type { Color, Dir, GameState } from '../rules/types.ts'
 import type { TapResult } from '../session/GameSession.ts'
-import { touchDistance } from './BikeView.ts'
+import { BIKE_LENGTH, touchDistance } from './BikeView.ts'
 import type { BikeView } from './BikeView.ts'
 import { forward } from './BoardView.ts'
 import type { BoardView } from './BoardView.ts'
 import type { Feedback } from './Feedback.ts'
 import type { HudView } from './HudView.ts'
-import { slotCenter } from './layout.ts'
+import { hopCurve, slotCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
-import { FALL_MS, RAM_MS, SLIDE_MS, STAND_MS, toppleTimeline } from './timeline.ts'
+import {
+  convoyTimeline, FALL_MS, HOP_MS, PASS_MS, RAM_MS, RIDE_OFF_MS, SLIDE_MS, STAND_MS, toppleTimeline,
+} from './timeline.ts'
 
 const DRIVE_MS = 220
-const DEPART_MS = 180
+/** How high a customer jumps, if there is room above. */
+const HOP_RISE = 12
+/** Half a bike with its headlight beam: this far outside the canvas nothing of it shows. */
+const BIKE_REACH = 32
+/** Between the middles of two bikes of a convoy. */
+const CONVOY_GAP = BIKE_LENGTH + 8
 const BOUNCE_BACK_MS = 150
 /** Each bike of a row sounds one semitone higher than the one before it, in cents. */
 const FALL_DETUNE = 100
@@ -68,14 +75,15 @@ export function animateOutcome(
   }
   const stage: Stage = { ...views, before, finish }
   switch (outcome.kind) {
-    case 'exit': return playExit(stage, outcome)
+    case 'exit': return playExit(stage, outcome, result.convoyAt)
     case 'topple': return playTopple(stage, outcome)
     case 'shake': return playShake(stage, outcome)
   }
 }
 
-function playExit(stage: Stage, { carId, path, slot, departures }: Outcome<'exit'>): void {
-  const { scene, hud, feedback, before, layout, finish } = stage
+function playExit(stage: Stage, outcome: Outcome<'exit'>, convoyAt: number | null): void {
+  const { scene, hud, feedback, before, layout } = stage
+  const { carId, path, slot } = outcome
   const { car, view } = findCar(stage, carId)
   // Half out of the yard: any further and it would leave a narrow screen for a moment.
   const out = forward(car.dir, (path.length + 0.5) * layout.cell)
@@ -85,31 +93,96 @@ function playExit(stage: Stage, { carId, path, slot, departures }: Outcome<'exit
   const toSlot = Phaser.Math.Distance.BetweenPoints(edge, parked)
   const edgeMs = DRIVE_MS * (toEdge / (toEdge + toSlot))
 
-  // Customers still in the queue, so that each `queueIndex` finds the right one.
-  const queue = before.queue.map((_, index) => hud.customer(index))
-  const offScreen = scene.scale.width + layout.cell
-
-  const depart = (index: number) => {
-    const departure = departures[index]
-    if (!departure) return finish()
-    const leaving = departure.carId === carId ? view : hud.slotCar(departure.slot)
-    const [customer] = queue.splice(departure.queueIndex, 1)
-    const pair = [leaving, customer].filter((object) => object !== undefined)
-    for (const object of pair) object.setToTop()
-    scene.tweens.add({
-      targets: pair, x: offScreen, duration: DEPART_MS, ease: 'Quad.easeIn', onComplete: () => depart(index + 1),
-    })
-  }
-
   view.setToTop()
   scene.tweens.add({
     targets: view, ...edge, duration: edgeMs, ease: 'Linear',
     onStart: () => feedback.play('start'),
-    onComplete: () => scene.tweens.add({
-      targets: view, ...parked, duration: DRIVE_MS - edgeMs, ease: 'Linear',
-      onStart: () => feedback.play('drive'), onComplete: () => depart(0),
-    }),
+    onComplete: () => {
+      view.setDir('^')
+      scene.tweens.add({
+        targets: view, ...parked, duration: DRIVE_MS - edgeMs, ease: 'Linear',
+        onStart: () => feedback.play('drive'),
+        onComplete: () => {
+          view.setDir('>')
+          hud.park(view, slot)
+          playDepartures(stage, outcome, convoyAt)
+        },
+      })
+    },
   })
+}
+
+/** One after another. Every bike that leaves waits in its slot by now. */
+function playDepartures(stage: Stage, { departures }: Outcome<'exit'>, convoyAt: number | null): void {
+  const { hud, before, finish } = stage
+  // Customers still in the queue, so that each `queueIndex` finds the right one.
+  const queue = before.queue.map((color, index) => ({ color, customer: hud.customer(index) }))
+
+  const depart = (index: number) => {
+    const departure = departures[index]
+    if (!departure) return finish()
+    const bike = hud.slotCar(departure.slot)!
+    const [{ color, customer }] = queue.splice(departure.queueIndex, 1)
+    const rideOff = () => {
+      bike.seat(color)
+      const next = () => depart(index + 1)
+      if (index === convoyAt) playConvoy(stage, bike, color, next)
+      else playRideOff(stage, bike, next)
+    }
+    bike.setToTop()
+    // Too far back to be drawn, so there is nobody to see jump.
+    if (!customer) return rideOff()
+    playHop(stage, customer, bike, () => {
+      customer.destroy()
+      rideOff()
+    })
+  }
+  depart(0)
+}
+
+/** Over the fence and onto the seat, where the head is then exactly that of the sitting picture. */
+function playHop({ scene }: Stage, customer: Phaser.GameObjects.Image, bike: BikeView, onComplete: () => void): void {
+  const { x, y } = bike.riderTop
+  const { height } = customer
+  // Those behind the fence stand close to the top of the canvas.
+  const rise = Math.min(HOP_RISE, customer.y - height)
+  // It may still bob.
+  scene.tweens.killTweensOf(customer)
+  customer.clearTint().setToTop()
+  scene.tweens.add({
+    // Plain arrays: Phaser gets NaN from one inside a property config. Two points make a straight line.
+    targets: customer, x: [customer.x, x], y: hopCurve(customer.y, y + height, rise), interpolation: 'bezier',
+    duration: HOP_MS, ease: 'Linear', onComplete,
+  })
+}
+
+function playRideOff({ scene, feedback, layout }: Stage, bike: BikeView, onComplete?: () => void): void {
+  scene.tweens.add({
+    targets: bike, x: scene.scale.width + layout.cell, duration: RIDE_OFF_MS, ease: 'Quad.easeIn',
+    onStart: () => feedback.play('drive'), onComplete,
+  })
+}
+
+/** Two more bikes of the colour follow the third one across the screen. They are only for show (L-10). */
+function playConvoy(stage: Stage, leader: BikeView, color: Color, onComplete: () => void): void {
+  const { scene, hud, feedback } = stage
+  const end = scene.scale.width + BIKE_REACH
+  const { followAt, honkAt } = convoyTimeline(end + BIKE_REACH, CONVOY_GAP)
+  const followers = followAt.map(() => hud.addRider(color, -BIKE_REACH, leader.y))
+
+  playRideOff(stage, leader)
+  for (const [index, bike] of [leader, ...followers].entries()) {
+    // Stays at its height: only the start matters.
+    scene.tweens.add({
+      targets: bike, y: bike.y, delay: honkAt[index], duration: 1, onStart: () => feedback.play('horn'),
+    })
+  }
+  for (const [index, bike] of followers.entries()) {
+    scene.tweens.add({
+      targets: bike, x: end, delay: followAt[index], duration: PASS_MS, ease: 'Linear',
+      onComplete: index === followers.length - 1 ? onComplete : undefined,
+    })
+  }
 }
 
 function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): void {

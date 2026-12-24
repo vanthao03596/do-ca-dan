@@ -17,3 +17,22 @@ export function toppleTimeline(count: number): { fallAt: number[]; standAt: numb
   const standAt = fallAt.map((at) => at + FALL_MS + LIE_MS)
   return { fallAt, standAt, total: standAt[count - 1] + STAND_MS }
 }
+
+/** The customer jumps from the queue to the seat. */
+export const HOP_MS = 140
+/** A bike with its customer leaves the screen. */
+export const RIDE_OFF_MS = 220
+/** Another bike of a convoy crosses the whole screen. */
+export const PASS_MS = 340
+/** Between the starts of two honks, which last 200 ms each. */
+const HONK_MS = 150
+
+/**
+ * When the two bikes behind the first one of a convoy set off, when each of the three honks, and when the last one
+ * is gone. In milliseconds from the moment the first one rides off.
+ * Both bikes drive `distance`, evenly and `gap` apart.
+ */
+export function convoyTimeline(distance: number, gap: number): { followAt: number[]; honkAt: number[]; total: number } {
+  const followAt = [0, PASS_MS * gap / distance]
+  return { followAt, honkAt: [0, HONK_MS, 2 * HONK_MS], total: followAt[1] + PASS_MS }
+}

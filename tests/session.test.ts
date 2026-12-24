@@ -255,3 +255,45 @@ test('going back waits for all deferred work, which then cannot spoil the new st
   expect(events).toEqual(direct.events)
   expect(events.filter((e) => e.type === 'topple').at(-1)).toMatchObject({ winnable: true })
 })
+
+/** Every bike leaves upwards, in this order, each with the customer next in line. */
+function tapAll(colours: string) {
+  const { session } = start({ id: 9, par: 0, queue: colours, map: [[...colours].map((c) => `${c}^`).join(' ')] })
+  return [...colours].map((_, id) => session.tap(id)?.convoyAt)
+}
+
+test('the third departure in a row of one colour forms a convoy, then the count starts again (L-10)', () => {
+  expect(tapAll('AAAA')).toEqual([null, null, 0, null])
+  expect(tapAll('AAAAAA')).toEqual([null, null, 0, null, null, 0])
+})
+
+test('another colour in between breaks the convoy', () => {
+  expect(tapAll('AABA')).toEqual([null, null, null, null])
+  expect(tapAll('AABBB')).toEqual([null, null, null, null, 0])
+})
+
+test('a convoy can form in the middle of a tap', () => {
+  const level: Level = { id: 9, par: 0, queue: 'CDBBB', map: ['B^ B^ B^ C^ D^'] }
+  const session = new GameSession(level, { ...game.config, slots: 4 }, 1, {
+    emit: () => {}, now: () => 0, defer: () => {},
+  })
+  const results = [0, 1, 2, 3].map((id) => session.tap(id))
+  expect(results.map((r) => r?.convoyAt)).toEqual([null, null, null, 3])
+  expect(results[3]?.outcome).toMatchObject({ departures: [{ carId: 3 }, { carId: 0 }, { carId: 1 }, { carId: 2 }] })
+})
+
+test('a bike that waits, a topple and a shake do not break the row', () => {
+  // Car 4 topples car 5, which then blocks it.
+  const { session } = start({ id: 9, par: 0, queue: 'AAABCC', map: ['A^ A^ A^ C^', '. B> C^ .'] })
+  const results = [0, 1, 3, 4, 4, 2].map((id) => session.tap(id))
+  expect(results.map((r) => r?.outcome.kind)).toEqual(['exit', 'exit', 'exit', 'topple', 'shake', 'exit'])
+  expect(results.map((r) => r?.convoyAt)).toEqual([null, null, null, null, null, 0])
+})
+
+test('going back starts the count again', () => {
+  // Cars 2 and 3 leave in a row, then car 0 topples car 1 for good.
+  const { session } = start({ id: 9, par: 0, queue: 'BBBA', map: ['. . #', 'A> B^ .', 'B< . B>'] })
+  for (const id of [2, 3, 0]) session.tap(id)
+  expect(session.rewind()).toBe(true)
+  expect(session.tap(1)).toMatchObject({ outcome: { kind: 'exit', departures: [{ carId: 1 }] }, convoyAt: null })
+})
