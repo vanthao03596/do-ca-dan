@@ -161,3 +161,97 @@ test('measures the time to the winning tap, not to the deferred work', () => {
   queue.forEach((fn) => fn())
   expect(last(events)).toMatchObject({ type: 'win', durationMs: 700 })
 })
+
+/** Level 3 once car 11 has left: the second move is the bad one, the rest lead to a loss. */
+const LOSS_AFTER_11 = [11, 2, 6, 6, 3]
+const WIN_AFTER_11 = [0, 3, 4, 6, 7, 8, 2, 10, 0, 1, 5, 9]
+
+test('goes back to just before the move that lost the game (K-06)', () => {
+  const { session, events, results } = play(3, LOSS_AFTER_11)
+  expect(session.status.kind).toBe('lost')
+  expect(session.canRewind).toBe(true)
+  expect(session.rewind()).toBe(true)
+  expect(session.state).toEqual(results[1]?.before)
+  expect(session.status).toEqual({ kind: 'playing' })
+  expect(session.canRewind).toBe(false)
+  expect(last(events)).toEqual({ type: 'rewind', level: 3, attempt: 1, move: 2 })
+})
+
+test('a win after going back counts only the topples that were kept', () => {
+  const { session, events } = play(3, LOSS_AFTER_11)
+  session.rewind()
+  for (const id of WIN_AFTER_11) session.tap(id)
+  expect(session.stars).toBe(3)
+  expect(last(events)).toMatchObject({ type: 'win', topples: 1, stars: 3 })
+})
+
+test('can go back again after losing again', () => {
+  const { session, events } = play(3, [2, 0, 6, 7, 9])
+  session.rewind()
+  const again = [1, 4, 8, 5, 2, 7].map((id) => session.tap(id))
+  // The fifth move of what was kept, not of everything the player tapped.
+  expect(last(events)).toMatchObject({ type: 'lose', badMove: { move: 5, kind: 'topple' } })
+  expect(session.rewind()).toBe(true)
+  expect(session.state).toEqual(again[4]?.before)
+  expect(last(events)).toMatchObject({ type: 'rewind', move: 5 })
+  for (const id of [0, 1, 3, 5, 2, 7, 10, 6, 11, 9, 0]) session.tap(id)
+  expect(last(events)).toMatchObject({ type: 'win', topples: 3, stars: 1 })
+})
+
+test('the hand comes back when the guided topple is undone', () => {
+  // Toppled, car 1 faces the obstacle and nothing can move any more.
+  const level: Level = { id: 9, par: 0, queue: 'BA', map: ['. . #', 'A> B^ .'], guide: { row: 1, col: 0 } }
+  const { session, events } = start(level)
+  session.tap(0)
+  expect(session.guideCarId).toBeNull()
+  expect(session.status).toEqual({ kind: 'lost', reason: 'stuck' })
+  expect(session.rewind()).toBe(true)
+  expect(session.guideCarId).toBe(0)
+  for (const id of [1, 0]) session.tap(id)
+  expect(last(events)).toMatchObject({ type: 'win', topples: 0, stars: 3 })
+})
+
+test.each([
+  ['playing, before any bad move', 3, [11]],
+  ['playing, after a bad move', 3, [2, 0]],
+  ['won', 1, [0, 1, 2, 3, 4, 5, 6, 7]],
+])('cannot go back while %s', (_name, levelId, ids) => {
+  const { session, events } = play(levelId, ids)
+  const { state, status } = session
+  const logged = events.length
+  expect(session.canRewind).toBe(false)
+  expect(session.rewind()).toBe(false)
+  expect(session.state).toBe(state)
+  expect(session.status).toBe(status)
+  expect(events).toHaveLength(logged)
+})
+
+test('cannot go back when no move is to blame', () => {
+  const { session } = start({ id: 9, par: 0, queue: 'ABB', map: ['A> .', 'B> B<'] })
+  session.tap(0)
+  expect(session.status.kind).toBe('lost')
+  expect(session.canRewind).toBe(false)
+  expect(session.rewind()).toBe(false)
+})
+
+test('going back waits for all deferred work, which then cannot spoil the new state', () => {
+  const queue: (() => void)[] = []
+  const { session, events } = play(3, LOSS_AFTER_11, (fn) => queue.push(fn))
+  const lostState = session.state
+  // The bad move is known well before the last piece of work, the one that logs the loss.
+  while (queue.length > 0) {
+    expect(session.canRewind).toBe(false)
+    expect(session.rewind()).toBe(false)
+    expect(session.state).toBe(lostState)
+    queue.shift()!()
+  }
+  expect(session.rewind()).toBe(true)
+  for (const id of WIN_AFTER_11) session.tap(id)
+  queue.forEach((fn) => fn())
+
+  const direct = play(3, LOSS_AFTER_11)
+  direct.session.rewind()
+  for (const id of WIN_AFTER_11) direct.session.tap(id)
+  expect(events).toEqual(direct.events)
+  expect(events.filter((e) => e.type === 'topple').at(-1)).toMatchObject({ winnable: true })
+})

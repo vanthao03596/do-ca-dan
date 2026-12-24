@@ -3,6 +3,7 @@ import type { RulesConfig } from '../rules/types.ts'
 
 export const TEXT = {
   loadError: 'Không tải được hình. Kiểm tra mạng rồi tải lại trang.',
+  undo: 'Lùi lại',
 }
 
 /** Says in one sentence why the game was lost. */

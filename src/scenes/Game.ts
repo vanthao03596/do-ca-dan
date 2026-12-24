@@ -128,6 +128,11 @@ export class Game extends Phaser.Scene {
       defer: deferred.defer,
     })
     saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    this.showSession()
+  }
+
+  /** Draws the session as it is now, in place of whatever was on screen. */
+  private showSession(): void {
     this.dropPresses()
     this.overlay.hide()
     this.renderState()
@@ -135,7 +140,7 @@ export class Game extends Phaser.Scene {
     this.levelShownAt = performance.now()
   }
 
-  /** False for the second half of a double tap that started the level. */
+  /** False for the second half of a double tap that started the level or went back in it. */
   private isLevelReady(downTime: number): boolean {
     return isIntended(downTime, this.levelShownAt, LEVEL_GUARD_MS)
   }
@@ -143,6 +148,10 @@ export class Game extends Phaser.Scene {
   private restart(): void {
     this.session.logRestart()
     this.startLevel(this.levelIndex, this.attempt + 1)
+  }
+
+  private rewind(): void {
+    if (this.session.rewind()) this.showSession()
   }
 
   /** Shows the preview once a press is long enough. It is drawn on the latest state, so animations end first. */
@@ -240,6 +249,8 @@ export class Game extends Phaser.Scene {
     const restart = { label: 'Chơi lại', onTap: () => this.restart() }
 
     if (status.kind === 'lost') {
+      // Only the deferred work knows whether there is a move to go back to.
+      deferred.flush()
       const isStuck = status.reason === 'stuck'
       if (isStuck) this.board.highlightCars()
       else this.hud.highlightSlots()
@@ -247,7 +258,9 @@ export class Game extends Phaser.Scene {
         area: isStuck ? top : yard,
         title: 'Thua rồi',
         detail: lossMessage(status.reason, config),
-        buttons: [restart],
+        buttons: this.session.canRewind
+          ? [{ label: TEXT.undo, onTap: () => this.rewind() }, restart]
+          : [restart],
       })
       return
     }
