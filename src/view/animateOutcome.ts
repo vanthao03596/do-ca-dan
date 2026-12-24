@@ -196,7 +196,10 @@ function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): 
   scene.tweens.add({
     targets: view, x: home.x + contact.x, y: home.y + contact.y, duration: RAM_MS, ease: 'Quad.easeIn',
     onComplete: () => {
-      scene.tweens.add({ targets: view, ...home, duration: BOUNCE_BACK_MS, ease: 'Quad.easeOut' })
+      scene.tweens.add({
+        targets: view, ...home, duration: BOUNCE_BACK_MS, ease: 'Quad.easeOut',
+        onComplete: () => view.setGround('yard'),
+      })
       // The last bike stands up long after the ramming one is home.
       toppleRow(stage, toppled.map((id) => board.car(id)!), car.dir)
     },

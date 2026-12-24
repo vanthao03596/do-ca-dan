@@ -4,6 +4,7 @@ export type BikePose = 'stand' | 'ghost' | 'tilt' | 'lie'
 export type IconName =
   'sound-on' | 'sound-off' | 'vibration-on' | 'vibration-off' | 'star-on' | 'star-off' | 'help'
 export type GuideFace = 'point' | 'talk' | 'cheer'
+export type ObstacleFrame = `obstacle-${(typeof OBSTACLES)[number]}`
 export type PropName = 'kumquat' | 'tea' | 'cone' | 'herbs' | 'tyres'
 
 export const HAND_FRAME = 'hand'
@@ -71,7 +72,7 @@ export function customerFrame(color: Color, pose: 'stand' | 'sit'): string {
 }
 
 /** The same cell always gets the same obstacle, so a new level needs no code. */
-export function obstacleFrame(cell: Cell): string {
+export function obstacleFrame(cell: Cell): ObstacleFrame {
   return `obstacle-${OBSTACLES[(cell.row * 7 + cell.col) % OBSTACLES.length]}`
 }
 

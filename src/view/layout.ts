@@ -28,6 +28,8 @@ const BAR_HEIGHT = 48
 const MAX_CELL = 56
 /** Distance between the centres of two neighbouring slots. */
 const SLOT_PITCH = 62
+/** The shade of the kerb darkens the top of the road, so the slots lie this far below its middle. */
+const SLOT_DROP = 2
 export const CUSTOMER_WIDTH = 24
 const FRONT_PITCH = 30
 const BACK_PITCH = 26
@@ -71,7 +73,10 @@ export function cellCenter({ board, cell }: Layout, { row, col }: Cell): { x: nu
 
 export function slotCenter({ slots }: Layout, slot: number, slotCount: number): { x: number; y: number } {
   const fromMiddle = slot - (slotCount - 1) / 2
-  return { x: Math.floor(slots.x + slots.width / 2) + fromMiddle * SLOT_PITCH, y: slots.y + slots.height / 2 }
+  return {
+    x: Math.floor(slots.x + slots.width / 2) + fromMiddle * SLOT_PITCH,
+    y: slots.y + slots.height / 2 + SLOT_DROP,
+  }
 }
 
 /** Where a bike that leaves the yard by `out` turns: before any of it covers the bar, but never behind `from`. */

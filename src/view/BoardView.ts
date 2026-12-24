@@ -2,8 +2,9 @@ import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { Cell, Dir, GameState } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
-import { blink, COLORS, drawJoints, JOINTS, SHADES } from './draw.ts'
+import { blink, COLORS, drawJoints, drawShadow, JOINTS, SHADES } from './draw.ts'
 import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
+import type { ObstacleFrame } from './frames.ts'
 import { GROUND_Y, slabAt } from './ground.ts'
 import { cellCenter, edgeBar, trailSquares } from './layout.ts'
 import type { Layout } from './layout.ts'
@@ -12,6 +13,9 @@ const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.P
 
 /** The kerb around the yard throws it on the slabs along the top and the left. */
 const KERB_SHADE = 2
+/** As wide as the base of each picture. */
+const OBSTACLE_SHADOW: Record<ObstacleFrame, number> = { 'obstacle-cart': 40, 'obstacle-dog': 44, 'obstacle-stump': 44 }
+const GUARD_SHADOW = { width: 20, height: 5 }
 /** The column of the fingertip in the picture of the hand. */
 const FINGERTIP_X = 8
 const HAND_BOB = 4
@@ -179,13 +183,17 @@ export class BoardView {
     this.lastReaction = frame
     const { x, y } = cellCenter(this.layout, cell)
     const feet = y + GROUND_Y
+    // Not part of him: it stays on the ground while he hops.
+    const shadow = this.scene.add.graphics()
+    drawShadow(shadow, x, feet - 1, GUARD_SHADOW.width, 'yard', GUARD_SHADOW.height)
     const guard = this.scene.add.image(x, feet, 'sprites', frame).setOrigin(0.5, 1)
     this.guard = guard
-    this.root.add(guard)
+    this.root.add([shadow, guard])
     this.scene.tweens.add({
       targets: guard, y: feet - REACTION_HOP, duration: REACTION_MS / REACTION_HOPS / 2, ease: 'Quad.easeOut',
       yoyo: true, repeat: REACTION_HOPS - 1,
       onComplete: () => {
+        shadow.destroy()
         guard.destroy()
         this.guard = null
       },
@@ -197,7 +205,7 @@ export class BoardView {
   }
 
   /** One slab per cell, cut to its size. The joints come on top: a cut slab has lost its own edge. */
-  private createGround({ rows, cols }: GameState, layout: Layout): Phaser.GameObjects.Container {
+  private createGround({ rows, cols, obstacles }: GameState, layout: Layout): Phaser.GameObjects.Container {
     const { board, cell } = layout
     const ground = this.scene.add.container()
     for (let row = 0; row < rows; row++) {
@@ -210,6 +218,10 @@ export class BoardView {
     drawJoints(edges, board, layout, JOINTS.inside)
     edges.fillStyle(SHADES.yard)
     edges.fillRect(board.x, board.y, board.width, KERB_SHADE).fillRect(board.x, board.y, KERB_SHADE, board.height)
+    for (const obstacle of obstacles) {
+      const { x, y } = cellCenter(layout, obstacle)
+      drawShadow(edges, x, y + GROUND_Y, OBSTACLE_SHADOW[obstacleFrame(obstacle)], 'yard')
+    }
     return ground.add(edges)
   }
 }

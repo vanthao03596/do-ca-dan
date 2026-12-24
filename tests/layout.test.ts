@@ -40,6 +40,15 @@ test('centres the board between the slots and the bar', () => {
   expect(cellCenter(l, { row: 0, col: 0 })).toEqual({ x: l.board.x + l.cell / 2, y: l.board.y + l.cell / 2 })
 })
 
+test('a slot lies on the road, clear of the shade of the kerb', () => {
+  const l = computeLayout(390, 664, 6, 6)
+  const { y } = slotCenter(l, 0, 3)
+  expect([l.slots.y, y]).toEqual([80, 110])
+  // The face of the kerb and its shade take the first 5 rows.
+  expect(y - SLOT_SIZE / 2).toBeGreaterThan(l.slots.y + 5)
+  expect(y + SLOT_SIZE / 2).toBeLessThanOrEqual(l.slots.y + l.slots.height)
+})
+
 test('shows at least six customers, the first two in front of the others', () => {
   const l = computeLayout(360, 560, 7, 7)
   const spots = [0, 1, 2, 3, 4, 5].map((i) => customerSpot(l, i, 2))
