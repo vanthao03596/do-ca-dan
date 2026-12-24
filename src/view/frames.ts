@@ -23,6 +23,8 @@ export const ALERT_MARK_FRAME = 'mark-red'
 /** The same for one customer, 28 × 44, so that it leaves the next one free. */
 export const SMALL_ALERT_MARK_FRAME = 'mark-red-small'
 export const SMALL_MARK_FRAME = 'mark-small'
+/** The corners around the ticket of the level being played, 54 × 51: all of it lies outside the ticket. */
+export const TICKET_MARK_FRAME = 'ticket-mark'
 /** A 24 × 20 piece of iron railing that repeats sideways. */
 export const FENCE_FRAME = 'fence'
 export const REACTION_FRAMES = ['guard-headache', 'guard-jump', 'guard-cry'] as const
@@ -104,7 +106,8 @@ export function allFrames(): string[] {
     ...TICKET_LOOKS.map(ticketFrame), LOCK_FRAME, smallStarFrame(true), smallStarFrame(false),
     ...SLAB_FRAMES, ...DARK_SLAB_FRAMES, ...WORN_SLAB_FRAMES, ...PROPS.map(propFrame),
     HAND_FRAME, HAND_PRESS_FRAME, ...HOLD_FRAMES,
-    MARK_FRAME, SMALL_MARK_FRAME, ALERT_MARK_FRAME, SMALL_ALERT_MARK_FRAME, FENCE_FRAME,
+    MARK_FRAME, SMALL_MARK_FRAME, ALERT_MARK_FRAME, SMALL_ALERT_MARK_FRAME, TICKET_MARK_FRAME,
+    FENCE_FRAME,
   ]
 }
 

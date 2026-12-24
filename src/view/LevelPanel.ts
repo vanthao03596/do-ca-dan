@@ -3,7 +3,7 @@ import type { LevelTile } from '../session/progress.ts'
 import { createButton, createTouchZone } from './button.ts'
 import { addText, blink, COLORS, drawPanel } from './draw.ts'
 import type { ButtonLook } from './draw.ts'
-import { guideFrame, iconFrame, LOCK_FRAME, MARK_FRAME, smallStarFrame, ticketFrame } from './frames.ts'
+import { guideFrame, iconFrame, LOCK_FRAME, smallStarFrame, ticketFrame, TICKET_MARK_FRAME } from './frames.ts'
 import { isIntended, PANEL_GUARD_MS } from './input.ts'
 import type { Layout } from './layout.ts'
 import { TEXT } from './messages.ts'
@@ -38,6 +38,7 @@ const TICKET_CORNER = { x: -23, y: -23 }
 const NUMBER_Y = { won: 10, open: 15 }
 const STARS = { x: 5, y: 28, pitch: 12, count: 3 }
 const LOCK = { x: 11, y: 11 }
+const MARK = { x: -4, y: -3 }
 const TICKET_SHADOW = { width: 40, height: 2 }
 const PRESSED_DEPTH = 1
 const LOCK_BLINKS = 2
@@ -162,7 +163,9 @@ export class LevelPanel {
         parts.push(this.addPicture(left + STARS.x + i * STARS.pitch, top + STARS.y, smallStarFrame(i < stars)))
       }
     }
-    if (id === this.currentId) parts.push(scene.add.image(x, y, 'sprites', MARK_FRAME))
+    if (id === this.currentId) {
+      parts.push(this.addPicture(left + MARK.x, top + MARK.y, TICKET_MARK_FRAME))
+    }
 
     let depth = 0
     const onPress = (isPressed: boolean) => {

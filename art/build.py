@@ -37,7 +37,7 @@ DRAWN_FRAMES = [
     'icon-sound-on', 'icon-sound-off', 'icon-vibration-on', 'icon-vibration-off', 'icon-star-on', 'icon-star-off',
     'icon-help', 'icon-levels', 'icon-prev', 'icon-next', 'star-small-on', 'star-small-off',
     'hand', 'hand-press', 'hold-1', 'hold-2', 'hold-3', 'hold-4',
-    'mark', 'mark-small', 'mark-red', 'mark-red-small', 'fence',
+    'mark', 'mark-small', 'mark-red', 'mark-red-small', 'ticket-mark', 'fence',
 ]
 
 BIKE_COLORS = 'ABCD'
