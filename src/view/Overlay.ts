@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
 import { createButton, FONT } from './HudView.ts'
+import { isIntended, PANEL_GUARD_MS } from './input.ts'
 import type { Rect } from './layout.ts'
 
 const MAX_WIDTH = 640
@@ -14,20 +15,28 @@ const MAX_BUTTON_WIDTH = 320
 export class Overlay {
   private readonly scene: Phaser.Scene
   private readonly root: Phaser.GameObjects.Container
+  /** Null while there is no panel. */
+  private shownAt: number | null = null
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
     this.root = scene.add.container()
   }
 
-  /** Replaces the panel on screen, if any. The new one stands in the middle of `area`. */
+  /**
+   * Draws the panel in the middle of `area`, or draws it again there after a resize.
+   * Its buttons ignore fingers that went down before the player could read it.
+   */
   show({ area, title, detail, buttons }: {
     area: Rect
     title: string
     detail: string
     buttons: { label: string; onTap: () => void }[]
   }): void {
+    // Drawn again, it is still the panel the player has been looking at.
+    const shownAt = this.shownAt ?? performance.now()
     this.hide()
+    this.shownAt = shownAt
     const width = Math.min(area.width - 2 * MARGIN, MAX_WIDTH)
     const innerWidth = width - 2 * PADDING
     const centerX = Math.round(area.x + area.width / 2)
@@ -46,24 +55,21 @@ export class Overlay {
     panel.lineStyle(3, 0x9ca3af).strokeRoundedRect(centerX - width / 2, top, width, height, 24)
     this.root.add([panel, titleText, detailText])
 
-    const shownAt = performance.now()
     const buttonWidth = Math.min((innerWidth - GAP * (buttons.length - 1)) / buttons.length, MAX_BUTTON_WIDTH)
     const rowWidth = buttons.length * (buttonWidth + GAP) - GAP
     buttons.forEach(({ label, onTap }, index) => {
-      const place = {
-        x: centerX - rowWidth / 2 + index * (buttonWidth + GAP),
-        y: top + height - PADDING - BUTTON_HEIGHT,
-        width: buttonWidth,
-        height: BUTTON_HEIGHT,
-      }
-      this.root.add(createButton(this.scene, label, place, (pointer) => {
-        // A finger that was already down when the panel appeared was meant for the yard.
-        if (pointer.downTime >= shownAt) onTap()
-      }))
+      const button = createButton(this.scene, label, { width: buttonWidth, height: BUTTON_HEIGHT }, (downTime) => {
+        if (isIntended(downTime, shownAt, PANEL_GUARD_MS)) onTap()
+      })
+      this.root.add(button.setPosition(
+        centerX - rowWidth / 2 + buttonWidth / 2 + index * (buttonWidth + GAP),
+        top + height - PADDING - BUTTON_HEIGHT / 2,
+      ))
     })
   }
 
   hide(): void {
     this.root.removeAll(true)
+    this.shownAt = null
   }
 }

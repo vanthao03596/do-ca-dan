@@ -6,7 +6,8 @@ import type { Layout, Rect } from './layout.ts'
 import { ALERT_COLOR, drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
 
 export interface HudHandlers {
-  onRestart: () => void
+  /** `downTime` is when the finger went down. */
+  onRestart: (downTime: number) => void
   /** Null hides the export button. */
   onExportLog: (() => void) | null
 }
@@ -20,8 +21,9 @@ const DASHES_PER_SIDE = 5
 /** Everything around the yard: customers, waiting slots and the bottom bar. */
 export class HudView {
   private readonly scene: Phaser.Scene
-  private readonly handlers: HudHandlers
   private readonly root: Phaser.GameObjects.Container
+  /** From right to left. Never drawn again: a finger can be down on one while the rest is. */
+  private readonly buttons: Phaser.GameObjects.Container[]
   private slotCars: (Phaser.GameObjects.Container | undefined)[] = []
   private customers: Phaser.GameObjects.Container[] = []
   private topplesText!: Phaser.GameObjects.Text
@@ -31,8 +33,9 @@ export class HudView {
 
   constructor(scene: Phaser.Scene, handlers: HudHandlers) {
     this.scene = scene
-    this.handlers = handlers
     this.root = scene.add.container()
+    this.buttons = [createButton(scene, 'Chơi lại', BUTTON, handlers.onRestart)]
+    if (handlers.onExportLog) this.buttons.push(createButton(scene, 'Xuất log', BUTTON, handlers.onExportLog))
   }
 
   /** Throws away everything drawn or moving and draws `state` again. Keeps the level number if none is given. */
@@ -137,32 +140,30 @@ export class HudView {
       this.topplesText.setOrigin(0, 0),
     ])
 
-    const { width, height, gap } = BUTTON
-    const x = bar.x + bar.width - BAR_MARGIN - width
-    const y = middle - height / 2
-    const { onRestart, onExportLog } = this.handlers
-    this.root.add(createButton(this.scene, 'Chơi lại', { x, y, width, height }, onRestart))
-    if (onExportLog) {
-      this.root.add(createButton(this.scene, 'Xuất log', { x: x - gap - width, y, width, height }, onExportLog))
-    }
+    const { width, gap } = BUTTON
+    const right = bar.x + bar.width - BAR_MARGIN - width / 2
+    this.buttons.forEach((button, index) => button.setPosition(right - index * (width + gap), middle))
   }
 }
 
-/** The whole area takes the touch. Returns the objects to add to a view. */
+/** A button centred on its own position; the whole face takes the touch. `onTap` gets the time the finger went down. */
 export function createButton(
-  scene: Phaser.Scene, label: string, area: Rect, onTap: (pointer: Phaser.Input.Pointer) => void,
-): Phaser.GameObjects.GameObject[] {
-  const { x, y, width, height } = area
-  const face = scene.add.rectangle(x + width / 2, y + height / 2, width, height, 0x4b5563).setRounded(16)
-  const text = scene.add.text(face.x, face.y, label, { ...FONT, fontSize: 32 }).setOrigin(0.5)
-  face.setInteractive()
-  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
-    // A finger that slid here from a car is not a tap on the button, nor is a touch the system took away.
-    const { downX, downY, wasCanceled } = pointer
-    const startedHere = downX >= x && downX <= x + width && downY >= y && downY <= y + height
-    if (startedHere && !wasCanceled) onTap(pointer)
+  scene: Phaser.Scene, label: string, { width, height }: { width: number; height: number },
+  onTap: (downTime: number) => void,
+): Phaser.GameObjects.Container {
+  const face = scene.add.rectangle(0, 0, width, height, 0x4b5563).setRounded(16).setInteractive()
+  const text = scene.add.text(0, 0, label, { ...FONT, fontSize: 32 }).setOrigin(0.5)
+
+  // By pointer id, when each finger last went down on this button.
+  const downTimes = new Map<number, number>()
+  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, ({ id, downTime }: Phaser.Input.Pointer) => {
+    downTimes.set(id, downTime)
   })
-  return [face, text]
+  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, ({ id, downTime, wasCanceled }: Phaser.Input.Pointer) => {
+    // A finger that slid here from a car is not a tap on the button, nor is a touch the system took away.
+    if (downTimes.get(id) === downTime && !wasCanceled) onTap(downTime)
+  })
+  return scene.add.container(0, 0, [face, text])
 }
 
 /** Dashes start and end at the corners, so the corners stay closed. */

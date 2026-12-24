@@ -8,7 +8,9 @@ import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
 import { BoardView } from '../view/BoardView.ts'
 import { HudView } from '../view/HudView.ts'
-import { carAtRelease, HOLD_MS, parseStartParams, releaseAction } from '../view/input.ts'
+import {
+  carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
+} from '../view/input.ts'
 import { computeLayout } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
 import { lossMessage } from '../view/messages.ts'
@@ -37,6 +39,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') deferred.flush()
 })
 
+/** Only the id of the car: its view can be destroyed and drawn again under the finger. */
+interface Press {
+  carId: number
+  downTime: number
+  /** Its preview came up, so it is no longer a tap, even if the end of the touch arrives late. */
+  isHeld: boolean
+}
+
 export class Game extends Phaser.Scene {
   private session!: GameSession
   private board!: BoardView
@@ -47,8 +57,11 @@ export class Game extends Phaser.Scene {
   private layout!: Layout
   private drawnSize = { width: 0, height: 0 }
   private isAnimating = false
-  /** Only the id: the view of the car can be destroyed and drawn again under the finger. */
-  private press: { carId: number; pointerId: number; downTime: number; isPreviewing: boolean } | null = null
+  private levelShownAt = 0
+  /** By pointer id, in the order the fingers went down. No two are on the same car. */
+  private readonly presses = new Map<number, Press>()
+  /** The pointer whose preview is on screen. */
+  private previewPointerId: number | null = null
 
   constructor() {
     super('Game')
@@ -56,7 +69,9 @@ export class Game extends Phaser.Scene {
 
   create() {
     this.hud = new HudView(this, {
-      onRestart: () => this.restart(),
+      onRestart: (downTime) => {
+        if (this.isLevelReady(downTime)) this.restart()
+      },
       onExportLog: showLog ? exportLog : null,
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
@@ -68,7 +83,9 @@ export class Game extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this)
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, this.onPointerUp, this)
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this)
+    this.game.events.on(Phaser.Core.Events.HIDDEN, this.onHidden, this)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.HIDDEN, this.onHidden, this)
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
     })
   }
@@ -83,10 +100,16 @@ export class Game extends Phaser.Scene {
       defer: deferred.defer,
     })
     saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
-    this.dropPress()
+    this.dropPresses()
     this.overlay.hide()
     this.renderState()
     this.onSettled()
+    this.levelShownAt = performance.now()
+  }
+
+  /** False for the second half of a double tap that started the level. */
+  private isLevelReady(downTime: number): boolean {
+    return isIntended(downTime, this.levelShownAt, LEVEL_GUARD_MS)
   }
 
   private restart(): void {
@@ -94,32 +117,39 @@ export class Game extends Phaser.Scene {
     this.startLevel(this.levelIndex, this.attempt + 1)
   }
 
-  /** Shows the preview once the press is long enough. It is drawn on the latest state, so animations end first. */
+  /** Shows the preview once a press is long enough. It is drawn on the latest state, so animations end first. */
   update() {
-    const { press } = this
-    if (!press || press.isPreviewing || this.isAnimating) return
+    if (this.isAnimating) return
     // Pointer times come from DOM events, which use the same clock.
-    if (performance.now() - press.downTime < HOLD_MS) return
-    press.isPreviewing = true
-    const outcome = this.session.peek(press.carId)
-    if (outcome) this.board.showPreview(outcome, this.session.state)
+    const now = performance.now()
+    const due = [...this.presses].filter(([, press]) => !press.isHeld && now - press.downTime >= HOLD_MS)
+    for (const [, press] of due) press.isHeld = true
+    // Only one preview fits on screen: that of the finger that got there last.
+    const last = due.at(-1)
+    if (!last) return
+    const [pointerId, { carId }] = last
+    const outcome = this.session.preview(carId)
+    if (!outcome) return
+    this.board.showPreview(outcome, this.session.state)
+    this.previewPointerId = pointerId
   }
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    this.dropPress()
-    if (this.session.status.kind !== 'playing') return
+    // Only a mouse can still have a press here, when a second button goes down.
+    this.dropPress(pointer.id)
+    if (this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
-    if (carId === null) return
-    this.press = { carId, pointerId: pointer.id, downTime: pointer.downTime, isPreviewing: false }
-    this.board.setPressed(carId)
+    if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
+    this.presses.set(pointer.id, { carId, downTime: pointer.downTime, isHeld: false })
+    this.board.setPressed(carId, true)
   }
 
   private onPointerUp(pointer: Phaser.Input.Pointer): void {
-    const { press } = this
-    if (!press || pointer.id !== press.pointerId) return
-    this.dropPress()
+    const press = this.presses.get(pointer.id)
+    if (!press) return
+    this.dropPress(pointer.id)
     // The system took the touch away, for example for a gesture: the player did not tap.
-    if (pointer.wasCanceled) return
+    if (pointer.wasCanceled || press.isHeld) return
 
     const heldMs = pointer.upTime - press.downTime
     const movedCells = Phaser.Math.Distance.Between(pointer.downX, pointer.downY, pointer.x, pointer.y) / this.layout.cell
@@ -127,16 +157,35 @@ export class Game extends Phaser.Scene {
     if (releaseAction({ carId: press.carId, heldMs }, releasedOn) === 'tap') this.tapCar(press.carId)
   }
 
-  private dropPress(): void {
-    this.press = null
+  private dropPress(pointerId: number): void {
+    const press = this.presses.get(pointerId)
+    if (!press) return
+    this.presses.delete(pointerId)
+    this.board.setPressed(press.carId, false)
+    if (this.previewPointerId === pointerId) this.endPreview()
+  }
+
+  private dropPresses(): void {
+    for (const pointerId of [...this.presses.keys()]) this.dropPress(pointerId)
+  }
+
+  private endPreview(): void {
+    this.previewPointerId = null
     this.board.clearPreview()
-    this.board.setPressed(null)
+  }
+
+  /** The end of a touch may never arrive now. Phaser would keep its pointer busy, so it must forget it too. */
+  private onHidden(): void {
+    this.dropPresses()
+    this.input.resetPointers()
   }
 
   private tapCar(carId: number): void {
     const result = this.session.tap(carId)
     // Nothing happened, so an animation that is running goes on.
     if (!result) return
+    // It showed the state before this one. Its finger stays down, but is no longer a tap.
+    this.endPreview()
     this.isAnimating = true
     animateOutcome(this, this.board, this.hud, result, this.layout, () => this.onSettled())
   }
@@ -191,7 +240,7 @@ export class Game extends Phaser.Scene {
     // The event also fires when the size stays the same.
     if (width === this.drawnSize.width && height === this.drawnSize.height) return
 
-    this.dropPress()
+    this.dropPresses()
     this.renderState()
     // Drawing stopped any animation, so its `onDone` will not come. It also removed the hand and the highlight.
     this.onSettled()

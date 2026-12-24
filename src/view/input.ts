@@ -12,8 +12,18 @@ export function parseStartParams(search: string, levelCount: number): StartParam
   }
 }
 
+/** How long a new panel ignores touches: a player who taps fast has not read it yet. */
+export const PANEL_GUARD_MS = 500
+/** How long the yard and the restart button ignore touches after a level starts, against double taps. */
+export const LEVEL_GUARD_MS = 400
+
+/** Whether a finger that went down at `downTime` was meant for what appeared at `shownAt`. */
+export function isIntended(downTime: number, shownAt: number, guardMs: number): boolean {
+  return downTime - shownAt >= guardMs
+}
+
 /** A press this long shows the preview and is no longer a tap. */
-export const HOLD_MS = 300
+export const HOLD_MS = 400
 
 /** A finger that moved no more than this, in cells, has not slid off. */
 const SLIDE_LIMIT = 0.2

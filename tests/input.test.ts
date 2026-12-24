@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { carAtRelease, parseStartParams, releaseAction } from '../src/view/input.ts'
+import {
+  carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, PANEL_GUARD_MS, parseStartParams, releaseAction,
+} from '../src/view/input.ts'
 
 test.each([
   ['', 0, false], ['?level=3', 2, false], ['?level=5&log=1', 4, true],
@@ -14,10 +16,24 @@ test.each([
   expect(parseStartParams(search, 5).player).toBe(player)
 })
 
+test('the guard times are 500 ms for a panel, 400 ms for a level, and 400 ms make a hold', () => {
+  expect([PANEL_GUARD_MS, LEVEL_GUARD_MS, HOLD_MS]).toEqual([500, 400, 400])
+})
+
+test.each([
+  ['before it appeared', 999, false],
+  ['as it appeared', 1000, false],
+  ['just inside the guard time', 1499, false],
+  ['right at the end of the guard time', 1500, true],
+  ['long after', 9000, true],
+])('a finger that went down %s', (_n, downTime, intended) => {
+  expect(isIntended(downTime, 1000, 500)).toBe(intended)
+})
+
 test.each([
   ['quick tap', 120, 3, 'tap'],
-  ['just under the hold time', 299, 3, 'tap'],
-  ['held to preview', 300, 3, 'none'],
+  ['just under the hold time', HOLD_MS - 1, 3, 'tap'],
+  ['held to preview', HOLD_MS, 3, 'none'],
   ['slid onto another car', 120, 4, 'none'],
   ['slid off the lot', 120, null, 'none'],
 ])('%s', (_n, heldMs, releasedOn, action) => {

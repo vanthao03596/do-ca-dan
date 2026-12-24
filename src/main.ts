@@ -12,6 +12,8 @@ const game = new Phaser.Game({
     height: 1120,
     mode: Phaser.Scale.EXPAND,
   },
+  // Two thumbs and a palm that rests on the screen.
+  input: { activePointers: 3 },
   scene: [Game],
 })
 

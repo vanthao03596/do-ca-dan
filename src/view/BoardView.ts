@@ -18,7 +18,7 @@ export class BoardView {
   private readonly root: Phaser.GameObjects.Container
   private readonly cars = new Map<number, Phaser.GameObjects.Container>()
   private layout!: Layout
-  private pressedId: number | null = null
+  private readonly pressed = new Set<number>()
   private preview: Phaser.GameObjects.Container | null = null
   private hand: Phaser.GameObjects.Graphics | null = null
 
@@ -27,7 +27,7 @@ export class BoardView {
     this.root = scene.add.container()
   }
 
-  /** Throws away everything drawn or moving and draws `state` again. A pressed car still looks pressed. */
+  /** Throws away everything drawn or moving and draws `state` again. Pressed cars still look pressed. */
   render(state: GameState, layout: Layout): void {
     this.scene.tweens.killTweensOf(this.root.list)
     this.root.removeAll(true)
@@ -43,7 +43,7 @@ export class BoardView {
       this.cars.set(car.id, view)
       this.root.add(view)
     }
-    this.setPressed(this.pressedId)
+    for (const id of this.pressed) this.car(id)?.setScale(PRESSED_SCALE)
   }
 
   car(id: number): Phaser.GameObjects.Container | undefined {
@@ -63,10 +63,10 @@ export class BoardView {
     return under[0]?.[0] ?? null
   }
 
-  setPressed(carId: number | null): void {
-    if (this.pressedId !== null) this.car(this.pressedId)?.setScale(1)
-    this.pressedId = carId
-    if (carId !== null) this.car(carId)?.setScale(PRESSED_SCALE)
+  setPressed(carId: number, isPressed: boolean): void {
+    if (isPressed) this.pressed.add(carId)
+    else this.pressed.delete(carId)
+    this.car(carId)?.setScale(isPressed ? PRESSED_SCALE : 1)
   }
 
   /**
