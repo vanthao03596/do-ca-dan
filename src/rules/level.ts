@@ -1,3 +1,4 @@
+import { HINT_KEYS } from './types.ts'
 import type { Car, Cell, Color, Dir, GameState, GuideStep, HintKey, Level, RulesConfig } from './types.ts'
 
 const CAR_TOKEN = /^[A-D][\^v<>]$/
@@ -50,15 +51,15 @@ function parseLevel(data: unknown, index: number): Level {
   }
 
   if (guide !== undefined) {
-    if (!Array.isArray(guide)) fail(id, '"guide" must be a list of steps')
-    level.guide = guide.map((step, index) => parseStep(id, step, index, cars))
+    if (!Array.isArray(guide) || guide.length === 0) fail(id, '"guide" must be a list of one or more steps')
+    level.guide = guide.map((step, stepIndex) => parseStep(id, step, stepIndex, cars))
   }
   return level
 }
 
 function parseStep(id: number, step: unknown, index: number, cars: readonly Car[]): GuideStep {
   if (!isRecord(step) || !isHintKey(step.say)) {
-    fail(id, `guide[${index}] needs a "say" that is one of ${Object.keys(NEEDS_CAR).join(', ')}`)
+    fail(id, `guide[${index}] needs a "say" that is one of ${HINT_KEYS.join(', ')}`)
   }
   const { say, row, col } = step
   if (!NEEDS_CAR[say]) {
@@ -98,7 +99,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isHintKey(value: unknown): value is HintKey {
-  return typeof value === 'string' && Object.hasOwn(NEEDS_CAR, value)
+  return HINT_KEYS.some((key) => key === value)
 }
 
 function isCount(value: unknown): value is number {

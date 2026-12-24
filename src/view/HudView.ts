@@ -5,7 +5,8 @@ import { BikeView } from './BikeView.ts'
 import { addText, blink, COLORS, drawButton, drawShadow } from './draw.ts'
 import type { ButtonLook } from './draw.ts'
 import {
-  ALERT_MARK_FRAME, CUSTOMER_HEAD_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME, toppleFrame,
+  ALERT_MARK_FRAME, CUSTOMER_HEAD_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME,
+  SMALL_MARK_FRAME, toppleFrame,
 } from './frames.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
@@ -76,6 +77,8 @@ export class HudView {
   private customers: Phaser.GameObjects.Image[] = []
   /** By the same index. Not part of the customers: they stay on the ground when one bobs. */
   private customerShadows: Phaser.GameObjects.Graphics[] = []
+  /** Corners around the customers the guide talks about. */
+  private customerMarks: Phaser.GameObjects.Image[] = []
   private customersText!: Phaser.GameObjects.BitmapText
   /** The ones that are left come first. */
   private toppleIcons: Phaser.GameObjects.Image[] = []
@@ -112,6 +115,7 @@ export class HudView {
     this.levelNumber = levelNumber
     this.scene.tweens.killTweensOf(this.root.list)
     this.root.removeAll(true)
+    this.customerMarks = []
 
     this.renderCustomers(state, layout)
     this.renderSlots(state, layout)
@@ -167,15 +171,27 @@ export class HudView {
 
   /** Marks the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
   highlightSlots(): void {
-    const { slots, queue, pickable } = this.state
+    const { slots } = this.state
     this.root.add(slots.map((_, slot) => {
       const { x, y } = slotCenter(this.layout, slot, slots.length)
       return this.scene.add.image(x, y, 'sprites', ALERT_MARK_FRAME)
     }))
-    this.root.add(queue.slice(0, pickable).map((_, index) => {
+    this.root.add(this.createCustomerMarks(SMALL_ALERT_MARK_FRAME))
+  }
+
+  /** Puts corners around the customers who can be picked up, or removes them. Any `render` removes them too. */
+  markCustomers(isMarked: boolean): void {
+    for (const mark of this.customerMarks) mark.destroy()
+    this.customerMarks = isMarked ? this.createCustomerMarks(SMALL_MARK_FRAME) : []
+    this.root.add(this.customerMarks)
+  }
+
+  private createCustomerMarks(frame: string): Phaser.GameObjects.Image[] {
+    const { queue, pickable } = this.state
+    return queue.slice(0, pickable).map((_, index) => {
       const { x, y } = customerSpot(this.layout, index, pickable)
-      return this.scene.add.image(x, y - CUSTOMER_MIDDLE, 'sprites', SMALL_ALERT_MARK_FRAME)
-    }))
+      return this.scene.add.image(x, y - CUSTOMER_MIDDLE, 'sprites', frame)
+    })
   }
 
   private addButton(

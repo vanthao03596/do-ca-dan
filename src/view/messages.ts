@@ -1,7 +1,7 @@
 import type { LossReason } from '../rules/status.ts'
-import type { RulesConfig } from '../rules/types.ts'
+import type { HintKey, RulesConfig } from '../rules/types.ts'
 
-/** Every text on the screen, besides `lossMessage`. */
+/** Every text on the screen, besides `lossMessage` and `hintMessage`. */
 export const TEXT = {
   restart: 'Chơi lại',
   exportLog: 'Xuất log',
@@ -9,6 +9,7 @@ export const TEXT = {
   next: 'Màn tiếp',
   fromFirst: 'Chơi lại từ màn 1',
   toppleLabel: 'Đổ',
+  praise: 'Đúng rồi!',
   lost: 'Thua rồi',
   lastWon: 'Hết màn rồi!',
   loadError: 'Không tải được hình. Kiểm tra mạng rồi tải lại trang.',
@@ -22,5 +23,16 @@ export function lossMessage(reason: LossReason, { slots, pickable }: RulesConfig
   switch (reason) {
     case 'slots_full': return `Hết chỗ chờ: ${slots} xe đang chờ không khớp màu ${pickable} khách đầu hàng.`
     case 'stuck': return 'Kẹt cứng: không xe nào ra được và không còn cú đổ nào.'
+  }
+}
+
+/** What the parking guard says at each step. */
+export function hintMessage(say: HintKey, { slots, pickable, maxTopples }: RulesConfig): string {
+  switch (say) {
+    case 'tap': return 'Chạm vào xe này để xe chạy ra đón khách.'
+    case 'match': return `Khách lên xe cùng màu mũ. Chỉ ${pickable} người trước rào được đón.`
+    case 'slots': return `Xe chưa có khách thì chờ ở đây. Đủ ${slots} xe mà không ai khớp là thua.`
+    case 'hold': return 'Xe này bị chặn. Nhấn giữ để xem trước nó sẽ húc đổ những xe nào.'
+    case 'topple': return `Giờ chạm để húc: cả hàng đổ sang một ô. Mỗi màn được đổ ${maxTopples} lần.`
   }
 }

@@ -59,6 +59,7 @@ test.each([
 
 test.each([
   ['that is not a list', { say: 'tap', row: 0, col: 0 }],
+  ['without steps', []],
   ['with a step that is not an object', ['tap']],
   ['with a step that says nothing', [{ row: 0, col: 0 }]],
   ['with an unknown step', [{ say: 'wave' }]],

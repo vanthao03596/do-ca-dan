@@ -3,7 +3,7 @@ import type { TapOutcome } from '../rules/tap.ts'
 import type { Cell, Dir, GameState } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
 import { blink, COLORS, drawJoints, drawShadow, JOINTS, SHADES } from './draw.ts'
-import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
+import { ALERT_MARK_FRAME, bikeFrame, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
 import type { ObstacleFrame } from './frames.ts'
 import { GROUND_Y, slabAt } from './ground.ts'
 import { cellCenter, edgeBar, trailSquares } from './layout.ts'
@@ -16,9 +16,6 @@ const KERB_SHADE = 2
 /** As wide as the base of each picture. */
 const OBSTACLE_SHADOW: Record<ObstacleFrame, number> = { 'obstacle-cart': 40, 'obstacle-dog': 44, 'obstacle-stump': 44 }
 const GUARD_SHADOW = { width: 20, height: 5 }
-/** The column of the fingertip in the picture of the hand. */
-const FINGERTIP_X = 8
-const HAND_BOB = 4
 const REACTION_HOP = 2
 const REACTION_HOPS = 3
 const REACTION_MS = 900
@@ -33,9 +30,6 @@ export class BoardView {
   private layout!: Layout
   private readonly pressed = new Set<number>()
   private preview: Phaser.GameObjects.Container | null = null
-  private hand: Phaser.GameObjects.Image | null = null
-  /** The parking guard above his shadow. Empty while he is not there. */
-  private guard: (Phaser.GameObjects.Graphics | Phaser.GameObjects.Image)[] = []
   private lastReaction = ''
 
   constructor(scene: Phaser.Scene) {
@@ -49,8 +43,6 @@ export class BoardView {
     this.root.removeAll(true)
     this.cars.clear()
     this.preview = null
-    this.hand = null
-    this.guard = []
     this.layout = layout
 
     this.root.add(this.createGround(state, layout))
@@ -153,26 +145,10 @@ export class BoardView {
     blink(this.scene, mark, FLASHES, FLASH_MS, () => mark.destroy())
   }
 
-  /** Points a bobbing hand at a car, or removes it. Any `render` removes it too. Touches pass through it. */
-  showHand(carId: number | null): void {
-    if (this.hand) this.scene.tweens.killTweensOf(this.hand)
-    this.hand?.destroy()
-    this.hand = null
-    const car = carId === null ? undefined : this.car(carId)
-    if (!car) return
-
-    const { cell } = this.layout
-    // From below, unless that would cover another car.
-    const side = this.carAt(car.x, car.y + cell) === null ? 1 : -1
-    // The fingertip never gets closer than the end of the car, so the symbol stays clear.
-    const y = car.y + side * (BIKE_LENGTH / 2)
-    this.hand = this.scene.add.image(car.x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
-    this.hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : this.hand.height)
-    this.root.add(this.hand)
-    for (const part of this.guard) this.root.bringToTop(part)
-    this.scene.tweens.add({
-      targets: this.hand, y: y + side * HAND_BOB, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
-    })
+  /** Whether a hand below the car would leave the other cars free: 1 for below, -1 for above. */
+  handSide(carId: number): 1 | -1 {
+    const car = this.car(carId)
+    return !car || this.carAt(car.x, car.y + this.layout.cell) === null ? 1 : -1
   }
 
   /**
@@ -188,15 +164,13 @@ export class BoardView {
     const shadow = this.scene.add.graphics()
     drawShadow(shadow, x, feet - 1, GUARD_SHADOW.width, 'yard', GUARD_SHADOW.height)
     const guard = this.scene.add.image(x, feet, 'sprites', frame).setOrigin(0.5, 1)
-    this.guard = [shadow, guard]
-    this.root.add(this.guard)
+    this.root.add([shadow, guard])
     this.scene.tweens.add({
       targets: guard, y: feet - REACTION_HOP, duration: REACTION_MS / REACTION_HOPS / 2, ease: 'Quad.easeOut',
       yoyo: true, repeat: REACTION_HOPS - 1,
       onComplete: () => {
         shadow.destroy()
         guard.destroy()
-        this.guard = []
       },
     })
   }

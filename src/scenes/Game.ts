@@ -13,19 +13,23 @@ import { parseLevels } from '../rules/level.ts'
 import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
+import type { Hint } from '../session/GameSession.ts'
 import { loadSettings, saveSettings } from '../session/settings.ts'
 import type { Settings } from '../session/settings.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
 import { Backdrop } from '../view/Backdrop.ts'
+import { BIKE_LENGTH } from '../view/BikeView.ts'
 import { BoardView } from '../view/BoardView.ts'
 import { PANEL_EDGE } from '../view/draw.ts'
 import { Feedback } from '../view/Feedback.ts'
+import { GuideView } from '../view/GuideView.ts'
+import type { GuideTarget } from '../view/GuideView.ts'
 import { HudView } from '../view/HudView.ts'
 import {
   carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
 } from '../view/input.ts'
-import { computeLayout } from '../view/layout.ts'
+import { computeLayout, customerSpot, slotCenter } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
 import { lossMessage, TEXT } from '../view/messages.ts'
 import { Overlay } from '../view/Overlay.ts'
@@ -73,6 +77,7 @@ export class Game extends Phaser.Scene {
   private backdrop!: Backdrop
   private board!: BoardView
   private hud!: HudView
+  private guide!: GuideView
   private overlay!: Overlay
   private feedback!: Feedback
   private levelIndex!: number
@@ -124,6 +129,7 @@ export class Game extends Phaser.Scene {
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)
+    this.guide = new GuideView(this, config, () => this.feedback.play('talk'))
     this.overlay = new Overlay(this)
     this.startLevel(start.levelIndex, start.attempt)
 
@@ -154,6 +160,7 @@ export class Game extends Phaser.Scene {
       now: Date.now,
       defer: deferred.defer,
     })
+    this.guide.forget()
     saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
     this.showSession()
   }
@@ -200,15 +207,17 @@ export class Game extends Phaser.Scene {
     const last = due.at(-1)
     if (!last) return
     const [pointerId, { carId }] = last
+    const said = this.session.hint?.say
     const outcome = this.session.preview(carId)
     if (!outcome) return
     this.board.showPreview(outcome, this.session.state)
     this.previewPointerId = pointerId
+    this.guide.react(this.session.hint?.say !== said)
   }
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     // Only a mouse can still have a press here, when a second button goes down.
-    this.dropPress(pointer.id)
+    this.releasePresses([pointer.id])
     if (this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
     if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
@@ -219,7 +228,7 @@ export class Game extends Phaser.Scene {
   private onPointerUp(pointer: Phaser.Input.Pointer): void {
     const press = this.presses.get(pointer.id)
     if (!press) return
-    this.dropPress(pointer.id)
+    this.releasePresses([pointer.id])
     // The system took the touch away, for example for a gesture: the player did not tap.
     if (pointer.wasCanceled || press.isHeld) return
 
@@ -241,6 +250,13 @@ export class Game extends Phaser.Scene {
     for (const pointerId of [...this.presses.keys()]) this.dropPress(pointerId)
   }
 
+  /** Drops presses while the game goes on as drawn: after a preview the guide goes on too. */
+  private releasePresses(pointerIds: number[]): void {
+    const hadPreview = this.previewPointerId !== null
+    for (const pointerId of pointerIds) this.dropPress(pointerId)
+    if (hadPreview && this.previewPointerId === null && !this.isAnimating) this.showHint()
+  }
+
   private endPreview(): void {
     this.previewPointerId = null
     this.board.clearPreview()
@@ -248,16 +264,18 @@ export class Game extends Phaser.Scene {
 
   /** The end of a touch may never arrive now. Phaser would keep its pointer busy, so it must forget it too. */
   private onHidden(): void {
-    this.dropPresses()
+    this.releasePresses([...this.presses.keys()])
     this.input.resetPointers()
   }
 
   private tapCar(carId: number): void {
+    const said = this.session.hint?.say
     const result = this.session.tap(carId)
     // Nothing happened, so an animation that is running goes on.
     if (!result) return
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
+    this.guide.react(this.session.hint?.say !== said)
     this.isAnimating = true
     const { board, hud, feedback, layout } = this
     animateOutcome({ scene: this, board, hud, feedback, result, layout, onDone: () => this.onSettled() })
@@ -269,8 +287,34 @@ export class Game extends Phaser.Scene {
    */
   private onSettled(): void {
     this.isAnimating = false
-    this.board.showHand(this.session.hint?.carId ?? null)
+    this.showHint()
     this.showResult()
+  }
+
+  /** Draws the words and the hand of the current step, or removes them. The latest state must be the one drawn. */
+  private showHint(): void {
+    const { hint } = this.session
+    this.hud.markCustomers(hint?.say === 'match')
+    this.guide.show(hint, this.layout.hint, hint && this.hintTarget(hint))
+  }
+
+  /** Null when what the words are about is not on screen. */
+  private hintTarget({ say, carId }: Hint): GuideTarget | null {
+    const { queue, pickable, slots } = this.session.state
+    if (say === 'match') {
+      const spots = queue.slice(0, pickable).map((_, index) => customerSpot(this.layout, index, pickable))
+      if (spots.length === 0) return null
+      return { x: Math.floor((spots[0].x + spots.at(-1)!.x) / 2), y: spots[0].y, side: 1 }
+    }
+    if (say === 'slots') {
+      const free = slots.indexOf(null)
+      return free === -1 ? null : { ...slotCenter(this.layout, free, slots.length), side: 1 }
+    }
+    const car = carId === null ? undefined : this.board.car(carId)
+    if (carId === null || !car) return null
+    const side = this.board.handSide(carId)
+    // The fingertip never gets closer than the end of the car, so the symbol stays clear.
+    return { x: car.x, y: car.y + side * (BIKE_LENGTH / 2), side }
   }
 
   /** The panel stays clear of whatever caused the loss, which gets red corners. */
