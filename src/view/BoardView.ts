@@ -2,20 +2,20 @@ import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { Cell, Dir, GameState } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
-import { blink, COLORS } from './draw.ts'
-import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
-import { cellCenter, edgeBar, trailSquares } from './layout.ts'
+import { addSlab, blink, COLORS, drawJoints, drawShadow, drawTrail, JOINTS, SHADES } from './draw.ts'
+import { ALERT_MARK_FRAME, bikeFrame, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
+import type { ObstacleFrame } from './frames.ts'
+import { GROUND_Y } from './ground.ts'
+import { cellCenter, edgeBar } from './layout.ts'
 import type { Layout } from './layout.ts'
 
 const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }
 
-/** Marks on the ground of every cell, from its top left. */
-const SPECKLES = [[7, 9], [33, 30], [20, 41]]
-/** The column of the fingertip in the picture of the hand. */
-const FINGERTIP_X = 8
-const HAND_BOB = 4
-/** From the centre of a cell down to where the wheels of a bike touch the ground. */
-const GROUND_Y = 19
+/** The kerb around the yard throws it on the slabs along the top and the left. */
+const KERB_SHADE = 2
+/** As wide as the base of each picture. */
+const OBSTACLE_SHADOW: Record<ObstacleFrame, number> = { 'obstacle-cart': 40, 'obstacle-dog': 44, 'obstacle-stump': 44 }
+const GUARD_SHADOW = { width: 20, height: 5 }
 const REACTION_HOP = 2
 const REACTION_HOPS = 3
 const REACTION_MS = 900
@@ -30,8 +30,6 @@ export class BoardView {
   private layout!: Layout
   private readonly pressed = new Set<number>()
   private preview: Phaser.GameObjects.Container | null = null
-  private hand: Phaser.GameObjects.Image | null = null
-  private guard: Phaser.GameObjects.Image | null = null
   private lastReaction = ''
 
   constructor(scene: Phaser.Scene) {
@@ -45,8 +43,6 @@ export class BoardView {
     this.root.removeAll(true)
     this.cars.clear()
     this.preview = null
-    this.hand = null
-    this.guard = null
     this.layout = layout
 
     this.root.add(this.createGround(state, layout))
@@ -56,7 +52,7 @@ export class BoardView {
     }
     for (const car of state.cars) {
       const { x, y } = cellCenter(layout, car)
-      const view = new BikeView(this.scene, car, x, y)
+      const view = new BikeView(this.scene, car, x, y).setGround('yard')
       this.cars.set(car.id, view)
       this.root.add(view)
     }
@@ -103,10 +99,8 @@ export class BoardView {
     }
     // From the nose of the car to outside the yard, or to whatever is in the way.
     const length = (outcome.path.length + 1) * cell - (outcome.kind === 'exit' ? 0 : BIKE_LENGTH / 2)
-    const trail = this.scene.add.graphics().fillStyle(COLORS.cream)
-    for (const square of trailSquares(ahead(BIKE_LENGTH / 2), ahead(length))) {
-      trail.fillRect(square.x, square.y, square.width, square.height)
-    }
+    const trail = this.scene.add.graphics()
+    drawTrail(trail, ahead(BIKE_LENGTH / 2), ahead(length))
 
     this.preview = this.scene.add.container(0, 0, trail)
     this.root.add(this.preview)
@@ -149,26 +143,10 @@ export class BoardView {
     blink(this.scene, mark, FLASHES, FLASH_MS, () => mark.destroy())
   }
 
-  /** Points a bobbing hand at a car, or removes it. Any `render` removes it too. Touches pass through it. */
-  showHand(carId: number | null): void {
-    if (this.hand) this.scene.tweens.killTweensOf(this.hand)
-    this.hand?.destroy()
-    this.hand = null
-    const car = carId === null ? undefined : this.car(carId)
-    if (!car) return
-
-    const { cell } = this.layout
-    // From below, unless that would cover another car.
-    const side = this.carAt(car.x, car.y + cell) === null ? 1 : -1
-    // The fingertip never gets closer than the end of the car, so the symbol stays clear.
-    const y = car.y + side * (BIKE_LENGTH / 2)
-    this.hand = this.scene.add.image(car.x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
-    this.hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : this.hand.height)
-    this.root.add(this.hand)
-    if (this.guard) this.root.bringToTop(this.guard)
-    this.scene.tweens.add({
-      targets: this.hand, y: y + side * HAND_BOB, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
-    })
+  /** Whether a hand below the car would leave the other cars free: 1 for below, -1 for above. */
+  handSide(carId: number): 1 | -1 {
+    const car = this.car(carId)
+    return !car || this.carAt(car.x, car.y + this.layout.cell) === null ? 1 : -1
   }
 
   /**
@@ -180,15 +158,17 @@ export class BoardView {
     this.lastReaction = frame
     const { x, y } = cellCenter(this.layout, cell)
     const feet = y + GROUND_Y
+    // Not part of him: it stays on the ground while he hops.
+    const shadow = this.scene.add.graphics()
+    drawShadow(shadow, x, feet - 1, GUARD_SHADOW.width, 'yard', GUARD_SHADOW.height)
     const guard = this.scene.add.image(x, feet, 'sprites', frame).setOrigin(0.5, 1)
-    this.guard = guard
-    this.root.add(guard)
+    this.root.add([shadow, guard])
     this.scene.tweens.add({
       targets: guard, y: feet - REACTION_HOP, duration: REACTION_MS / REACTION_HOPS / 2, ease: 'Quad.easeOut',
       yoyo: true, repeat: REACTION_HOPS - 1,
       onComplete: () => {
+        shadow.destroy()
         guard.destroy()
-        this.guard = null
       },
     })
   }
@@ -197,20 +177,24 @@ export class BoardView {
     return this.scene.add.image(x, y, 'sprites', ALERT_MARK_FRAME)
   }
 
-  /** Every cell has a joint along its top and its left. */
-  private createGround({ rows, cols }: GameState, { board, cell }: Layout): Phaser.GameObjects.Graphics {
-    const ground = this.scene.add.graphics()
-    ground.fillStyle(COLORS.yard).fillRect(board.x, board.y, board.width, board.height)
-    ground.fillStyle(COLORS.yardDark)
+  /** One slab per cell, cut to its size. The joints come on top: a cut slab has lost its own edge. */
+  private createGround({ rows, cols, obstacles }: GameState, layout: Layout): Phaser.GameObjects.Container {
+    const { board } = layout
+    const ground = this.scene.add.container()
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
-        const x = board.x + col * cell
-        const y = board.y + row * cell
-        ground.fillRect(x, y, cell, 1).fillRect(x, y, 1, cell)
-        for (const [dx, dy] of SPECKLES) ground.fillRect(x + dx, y + dy, 1, 1)
+        ground.add(addSlab(this.scene, layout, { row, col }, true))
       }
     }
-    return ground
+    const edges = this.scene.add.graphics()
+    drawJoints(edges, board, layout, JOINTS.inside)
+    edges.fillStyle(SHADES.yard)
+    edges.fillRect(board.x, board.y, board.width, KERB_SHADE).fillRect(board.x, board.y, KERB_SHADE, board.height)
+    for (const obstacle of obstacles) {
+      const { x, y } = cellCenter(layout, obstacle)
+      drawShadow(edges, x, y + GROUND_Y, OBSTACLE_SHADOW[obstacleFrame(obstacle)], 'yard')
+    }
+    return ground.add(edges)
   }
 }
 

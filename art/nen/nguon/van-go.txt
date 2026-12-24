@@ -1,0 +1,13 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match: the size of the pixels, the very dark warm brown outline (#43130f), never black, the few flat tones per colour, the clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: the streets of a top-down pixel-art game, enlarged. Take from it only the manner: how a ground surface gets depth from a few close tones, worn edges, small chips and stains. Do NOT copy any object, building, plant or tile from it.
+
+Draw a wall of long horizontal wooden planks seen straight from the front, the signboard of a small Vietnamese street shop. Four planks, one above the other, each 12 blocks high, going straight across the whole width. Colours: dark warm brown only, a main tone #4d2e2e, a slightly lighter reddish tone #6a3226 for the grain and the top edge of each plank, and the outline tone #43130f for the joint below each plank. Each plank has a light line one block thick along its top, a dark line along its bottom, two or three long horizontal grain streaks with stepped ends, one or two small knots, and one round nail head. Calm and dark, so that light text on it is easy to read.
+
+The surface fills the WHOLE picture from edge to edge. There is no border, no margin, no object standing on it, no scooter, no shadow of anything.
+
+It is real pixel art, built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. Flat tones only: no dithering, no gradients, no soft edges, no blur, no detail smaller than one block. No text, no letters, no logo. The whole picture is exactly 48 blocks wide and 48 blocks tall.

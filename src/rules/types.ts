@@ -6,7 +6,11 @@ export interface Cell { row: number; col: number }
 export interface Car extends Cell { id: number; color: Color; dir: Dir }
 
 export interface RulesConfig { slots: number; pickable: number; maxTopples: number }
-export interface Level { id: number; par: number; queue: string; map: string[]; guide?: Cell }
+export const HINT_KEYS = ['tap', 'match', 'slots', 'hold', 'topple'] as const
+export type HintKey = (typeof HINT_KEYS)[number]
+/** `car` is where the car the hand points at starts. Only 'tap', 'hold' and 'topple' have one. */
+export interface GuideStep { say: HintKey; car?: Cell }
+export interface Level { id: number; par: number; queue: string; map: string[]; guide?: GuideStep[] }
 
 export interface GameState {
   rows: number; cols: number; pickable: number; topplesLeft: number

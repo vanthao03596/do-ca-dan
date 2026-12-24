@@ -1,0 +1,15 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT copy the scooter's blue.
+
+The SECOND image is a STYLE reference only: small icons of a pixel-art game's status bar, enlarged. Take from it only the manner: one bold simple shape that fills its square, readable at a glance at a very small size, a light top edge and a darker lower edge. Do NOT copy any icon from it.
+
+Draw ONE status-bar icon that means "customers still waiting": only the head of a cute chibi person seen straight from the front, wearing a round half-shell motorbike helmet with a short dark peak and a thin chin strap. The helmet is cream white with light grey shading and completely plain, with no symbol, disc or letter on it. Light warm skin, two simple dark block eyes, a small happy smile. No neck, no body.
+
+Draw it ONCE, large and centred, filling about four fifths of the picture, with empty margin on every side.
+
+It is real pixel art for a tiny icon: the figure is built from big square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole icon is only about 18 blocks wide and 18 blocks tall. Each colour has two flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.

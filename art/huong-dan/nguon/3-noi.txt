@@ -1,0 +1,12 @@
+Create exactly ONE square image.
+
+The FIRST attached image is a pixel-art game sprite on a flat blue (#0000FF) background, shown enlarged. Every square of 13 px in it is one pixel of the sprite.
+
+Reproduce the FIRST image: the same single figure at exactly the same size and in the same place on the canvas, the same pixel art on the same coarse, regular square pixel grid, every pixel exactly as large as in the FIRST image, one flat colour per pixel, hard edges, the same dark outline one pixel wide, the same colours.
+
+THE ONLY CHANGE: he is TALKING: the mouth below the moustache is open in a friendly way, a dark rounded opening about five pixels wide and three pixels tall with a small red tongue at its bottom, and both eyebrows are one pixel higher. The eyes, the cheeks, the raised hand with the finger pointing up and everything else stay as they are. It is clearly the same man: the same hair, grey temples, moustache, white tank top, the same size of head and body, the same straight cut across the chest. Every detail is made of whole pixels of the same grid.
+
+Everything that the change does not name is NOT redrawn: it stays exactly as it is, pixel for pixel, in the same place. The background stays the same flat pure blue (#0000FF) everywhere, with no shadow and nothing else in the picture.
+
+
+Two more images are attached after that one. The SECOND is a finished scooter of the same game, enlarged: it shows the outline and the flat tones to match. Do NOT draw it. The THIRD is a STYLE reference only, portraits of another pixel-art game with different moods: take from it only how few pixels change an expression. Do NOT copy any character from it.

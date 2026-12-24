@@ -1,0 +1,13 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match: the size of the pixels, the very dark warm brown outline (#43130f), never black, the few flat tones per colour, the clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: the streets of a top-down pixel-art game, enlarged. Take from it only the manner: how a ground surface gets depth from a few close tones, worn edges, small chips and stains. Do NOT copy any object, building, plant or tile from it.
+
+Draw a piece of a Vietnamese city pavement seen from directly above: FOUR square terracotta paving tiles in two rows of two, each tile exactly 24 blocks wide and 24 blocks tall including its joint. Colours: warm terracotta only, a main tone #c48c70, a lighter tone #d4a082 and a darker tone #a87458, close to each other. Each tile is a slightly raised square: a light line one block thick along its top and left edge, a dark line one block thick along its right and bottom edge, which is the joint, and in its middle a simple embossed pattern of four small raised squares in two rows of two, each with a light upper left edge and a dark lower right edge. All four tiles have the same pattern; one has a small chipped corner and one a few worn spots. The joints run through straight, the last joint lies on the right and bottom edge of the picture, so that copies laid side by side continue the pattern.
+
+The surface fills the WHOLE picture from edge to edge. There is no border, no margin, no object standing on it, no scooter, no shadow of anything.
+
+It is real pixel art, built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. Flat tones only: no dithering, no gradients, no soft edges, no blur, no detail smaller than one block. No text, no letters, no logo. The whole picture is exactly 48 blocks wide and 48 blocks tall.

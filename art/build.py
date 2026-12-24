@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src/assets/ from the drawings in art/: the sprite atlas, two bitmap fonts, the pavement tile and the icon.
+"""Builds src/assets/ from the drawings in art/: the sprite atlas, two bitmap fonts, the ground tiles and the icon.
 
 Run it from anywhere: python3 art/build.py
 The same input gives the same bytes. It stops with an error when a frame breaks the pixel rules.
@@ -31,12 +31,12 @@ KEYS = {
     '1': ('metal', 0), '2': ('metal', 1), '3': ('metal', 2),
     'o': ('B', 1), 'y': ('lamp', 0), 'Y': ('lamp', 1),
     's': ('seat', 0), 'S': ('seat', 1),
-    'p': ('pavement', 0), 'P': ('pavement', 1),
     'R': ('alert', 0),
 }
 DRAWN_FRAMES = [
     'icon-sound-on', 'icon-sound-off', 'icon-vibration-on', 'icon-vibration-off', 'icon-star-on', 'icon-star-off',
-    'hand', 'mark', 'mark-red', 'mark-red-small', 'fence',
+    'icon-help', 'hand', 'hand-press', 'hold-1', 'hold-2', 'hold-3', 'hold-4',
+    'mark', 'mark-small', 'mark-red', 'mark-red-small', 'fence',
 ]
 
 BIKE_COLORS = 'ABCD'
@@ -77,6 +77,38 @@ OBSTACLES = {
     'obstacle-cart': ('xe-nuoc-mia', ['line', 'cream', 'metal', 'seat', 'tail', 'lamp', 'tyre', 'fur', 'leaf']),
     'obstacle-dog': ('cho-ngu', ['line', 'cream', 'fur']),
     'obstacle-stump': ('goc-cay', ['line', 'cream', 'seat', 'skin', 'wood', 'leaf']),
+}
+
+GUIDE_GROUPS = ['line', 'cream', 'metal', 'white', 'skin', 'seat', 'tail', 'tyre']
+GUIDE_FILES = {'guide-point': 'chi-tay', 'guide-talk': 'noi', 'guide-cheer': 'khen'}
+GUIDE_SIZE = (40, 40)
+
+STATUS_GROUPS = ['line', 'cream', 'metal', 'seat', 'tail', 'lamp', 'tyre']
+TOPPLE_SIZE = (24, 20)
+CUSTOMER_HEAD_SIZE = (20, 20)
+
+SLAB_SIZE = (56, 56)
+WORN_SLAB_GROUPS = ['yard', 'metal', 'leaf', 'wood']
+WORN_SLAB_FILES = {'slab-crack': 'gach-2', 'slab-oil': 'gach-3', 'slab-grass': 'gach-4'}
+# Outside the yard: for each place in the yard group, the place that replaces it.
+DARK_SLAB = {0: 3, 1: 0, 2: 0}
+
+PROP_GROUPS = [
+    'line', 'cream', 'metal', 'seat', 'tail', 'lamp', 'tyre', 'fur', 'leaf', 'B', 'wood', 'fair', 'white',
+]
+PROPS = {
+    'prop-kumquat': ('cay-quat', (24, 32)),
+    'prop-tea': ('ghe-tra-da', (21, 26)),
+    'prop-cone': ('coc-tieu', (17, 24)),
+    'prop-herbs': ('thung-rau', (21, 20)),
+    'prop-tyres': ('lop-xe', (27, 28)),
+}
+
+# Pictures that repeat, each in a file of its own.
+TILES = {
+    'pavement': ('via-he', (64, 64), ['pavement']),
+    'road': ('duong', (64, 64), ['road']),
+    'planks': ('van-go', (96, 96), ['line', 'plank']),
 }
 
 ATLAS_WIDTH = 1024
@@ -334,7 +366,7 @@ def scale2x(image):
     return result
 
 
-# --- People and obstacles ---
+# --- People and objects ---
 
 def customer_frames(badges):
     """The helmet has the bike's colour and badge. Nothing else on a customer may use the blue ramp."""
@@ -351,6 +383,43 @@ def guard_frames():
 
 def obstacle_frames():
     return {name: read_picture(f'vat-can/{file}', OBSTACLE_SIZE, groups) for name, (file, groups) in OBSTACLES.items()}
+
+
+def guide_frames():
+    return {name: read_picture(f'huong-dan/{file}', GUIDE_SIZE, GUIDE_GROUPS) for name, file in GUIDE_FILES.items()}
+
+
+def prop_frames():
+    return {name: read_picture(f'do-vat/{file}', size, PROP_GROUPS) for name, (file, size) in PROPS.items()}
+
+
+def status_frames():
+    """The pictures of the top bar. A spent topple is the same picture in one dull colour."""
+    fresh = read_picture('bieu-tuong/luot-do', TOPPLE_SIZE, STATUS_GROUPS)
+    kept = (CLEAR, color_of('line'))
+    return {
+        'topple-on': fresh,
+        'topple-off': map_pixels(fresh, lambda pixel: pixel if pixel in kept else color_of('metal')),
+        'customer-head': read_picture('bieu-tuong/khach', CUSTOMER_HEAD_SIZE, STATUS_GROUPS + ['fair']),
+    }
+
+
+# --- Ground ---
+
+def slab_frames():
+    plain = read_picture('nen/gach-1', SLAB_SIZE, ['yard'])
+    slabs = {f'slab-{turn}': plain.rotate(90 * turn) for turn in range(4)}
+    darker = {color_of('yard', old): color_of('yard', new) for old, new in DARK_SLAB.items()}
+    dark = {
+        f'slab-dark-{turn}': map_pixels(slabs[f'slab-{turn}'], lambda pixel: darker.get(pixel, pixel))
+        for turn in range(4)
+    }
+    worn = {name: read_picture(f'nen/{file}', SLAB_SIZE, WORN_SLAB_GROUPS) for name, file in WORN_SLAB_FILES.items()}
+    return slabs | dark | worn
+
+
+def ground_tiles():
+    return {name: read_picture(f'nen/{file}', size, groups) for name, (file, size, groups) in TILES.items()}
 
 
 # --- Atlas ---
@@ -469,15 +538,17 @@ def main():
     check_badges(badges)
     frames = (
         bike_frames(badges) | customer_frames(badges) | guard_frames() | obstacle_frames()
+        | guide_frames() | status_frames() | slab_frames() | prop_frames()
         | {name: read_drawing(name) for name in DRAWN_FRAMES}
     )
-    pavement = read_drawing('pavement')
-    for name, image in {**frames, 'pavement': pavement}.items():
+    tiles = ground_tiles()
+    for name, image in (frames | tiles).items():
         check_frame(name, image)
 
     ASSETS.mkdir(parents=True, exist_ok=True)
     write_atlas(frames)
-    pavement.save(ASSETS / 'pavement.png')
+    for name, image in tiles.items():
+        image.save(ASSETS / f'{name}.png')
     write_icon(badges)
     write_font('ui', bold=False)
     write_font('ui-bold', bold=True)

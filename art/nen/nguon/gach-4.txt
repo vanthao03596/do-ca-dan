@@ -1,0 +1,13 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match: the size of the pixels, the very dark warm brown outline (#43130f), never black, the few flat tones per colour, the clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: the streets of a top-down pixel-art game, enlarged. Take from it only the manner: how a ground surface gets depth from a few close tones, worn edges, small chips and stains. Do NOT copy any object, building, plant or tile from it.
+
+Draw ONE single old concrete paving slab of a scooter parking yard, seen from directly above. Colours: warm grey-beige only, a main tone #b4a896, a slightly lighter tone #beb4a2 and a slightly darker tone #a29687, very close to each other, so that the slab stays calm and scooters on it stand out. The slab has a worn, slightly lighter rim one block wide along its top and left edge and a darker rim along its bottom and right edge, so it looks a little raised. Its surface has large soft-shaped patches of the lighter and darker tone with stepped edges and a few single pebbles. In the upper left corner a tiny tuft of grass in olive green (#575b1d, #8a9a0a) grows out of the joint, not larger than eight blocks, and one small dry yellow leaf lies near the lower right.
+
+The surface fills the WHOLE picture from edge to edge. There is no border, no margin, no object standing on it, no scooter, no shadow of anything.
+
+It is real pixel art, built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. Flat tones only: no dithering, no gradients, no soft edges, no blur, no detail smaller than one block. No text, no letters, no logo. The whole picture is exactly 56 blocks wide and 56 blocks tall.

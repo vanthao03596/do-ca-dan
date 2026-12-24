@@ -1,0 +1,15 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match: the size of the pixels, the very dark warm brown outline (#43130f), never black, the few flat tones per colour, the clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: panels and buttons of a cosy pixel-art game, enlarged. Take from it only the manner: chunky buttons with thickness that ask to be pressed, a light top edge, a thick darker lower edge. Do NOT copy any panel, button, icon or colour from it.
+
+Draw ONE empty square push button for the game, seen straight from the front, thick and glossy like a big toy button. Colours: orange #f58620 for the face, light orange #ffbe60 for the light, dark orange #be520a for the shade, dark outline #43130f. The corners are rounded by three blocks. Inside the outline: a light line two blocks thick along the top edge with a small bright highlight #fdf3dc near the upper left corner, the upper half of the face a little lighter than the lower half with one straight horizontal edge between them, and below the face a dark orange side wall five blocks high that shows how thick the button is. The button is perfectly symmetrical from left to right except for the small highlight, and its middle looks the same along the whole width. Nothing is written or drawn on it.
+
+Draw it ONCE, centred, exactly square, with empty margin on every side. The button is exactly 44 blocks wide and 44 blocks tall.
+
+It is real pixel art, built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. Flat tones only: no dithering, no gradients, no soft edges, no blur, no detail smaller than one block. No text, no letters, no logo.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside, with no shadow, no floor, no glow and no magenta or pink-purple on the figure itself.

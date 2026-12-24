@@ -10,21 +10,28 @@ import { game } from './helpers.ts'
 const CUSTOMER = { half: 12, height: 40 }
 
 test.each([
-  [360, 500, 7, 7, 48], [360, 560, 7, 7, 48], [360, 560, 7, 6, 56], [360, 560, 6, 6, 56],
-  [430, 740, 7, 7, 56], [1920, 950, 7, 7, 56],
-])('screen %i×%i, %i×%i grid: cell is %i', (width, height, rows, cols, cell) => {
-  expect(computeLayout(width, height, rows, cols).cell).toBe(cell)
+  [360, 524, 7, 7, false, 48], [360, 560, 7, 7, false, 48], [360, 560, 7, 6, false, 52], [360, 560, 6, 6, false, 56],
+  [430, 740, 7, 7, false, 56], [1920, 950, 7, 7, false, 56], [360, 524, 6, 6, true, 48], [360, 560, 6, 6, true, 54],
+])('screen %i×%i, %i×%i grid, hint %s: cell is %i', (width, height, rows, cols, hasHint, cell) => {
+  expect(computeLayout(width, height, rows, cols, hasHint).cell).toBe(cell)
 })
 
 test.each(game.levels.map((level) => [level.id, level] as const))(
   'level %i: a cell is at least 48 on the smallest screen (G-02)', (_id, level) => {
     const { rows, cols } = createState(level, game.config)
-    expect(computeLayout(360, 500, rows, cols).cell).toBeGreaterThanOrEqual(48)
+    expect(computeLayout(360, 524, rows, cols, level.guide !== undefined).cell).toBeGreaterThanOrEqual(48)
   })
 
-test('stacks the four areas without overlap and centres the board', () => {
+test('stacks the areas from top to bottom', () => {
+  const l = computeLayout(995, 560, 6, 6, true)
+  expect([l.top, l.queue, l.slots, l.hint!, l.bar].map(({ y, height }) => [y, height]))
+    .toEqual([[0, 24], [24, 56], [80, 56], [136, 52], [512, 48]])
+  expect(l.board.y).toBeGreaterThanOrEqual(188)
+  expect(computeLayout(995, 560, 6, 6).hint).toBeNull()
+})
+
+test('centres the board between the slots and the bar', () => {
   const l = computeLayout(995, 560, 7, 7)
-  expect([l.queue, l.slots, l.bar].map(({ y, height }) => [y, height])).toEqual([[0, 56], [56, 56], [512, 48]])
   // The bar holds the touch area of a button.
   expect(l.bar.height).toBeGreaterThanOrEqual(MIN_TOUCH_PIXELS)
   expect(l.board.y).toBeGreaterThanOrEqual(l.slots.y + l.slots.height)
@@ -33,19 +40,35 @@ test('stacks the four areas without overlap and centres the board', () => {
   expect(cellCenter(l, { row: 0, col: 0 })).toEqual({ x: l.board.x + l.cell / 2, y: l.board.y + l.cell / 2 })
 })
 
+test('a slot lies on the road, clear of the shade of the kerb', () => {
+  const l = computeLayout(390, 664, 6, 6)
+  const { y } = slotCenter(l, 0, 3)
+  expect([l.slots.y, y]).toEqual([80, 110])
+  // The face of the kerb and its shade take the first 5 rows.
+  expect(y - SLOT_SIZE / 2).toBeGreaterThan(l.slots.y + 5)
+  expect(y + SLOT_SIZE / 2).toBeLessThanOrEqual(l.slots.y + l.slots.height)
+})
+
 test('shows at least six customers, the first two in front of the others', () => {
   const l = computeLayout(360, 560, 7, 7)
   const spots = [0, 1, 2, 3, 4, 5].map((i) => customerSpot(l, i, 2))
   expect(spots.every((s) => s.x - CUSTOMER.half >= 0 && s.x + CUSTOMER.half <= 360)).toBe(true)
   expect(spots.map((s) => s.isFront)).toEqual([true, true, false, false, false, false])
-  expect(spots.map((s) => s.y)).toEqual([52, 52, 44, 44, 44, 44])
+  expect(spots.map((s) => s.y)).toEqual([76, 76, 68, 68, 68, 68])
 })
 
-test.each([[360, 500], [361, 687], [360, 560], [430, 740], [995, 561], [1920, 950]])(
-  'screen %i×%i: areas, slots and customers stay inside, apart and on whole pixels',
-  (width, height) => {
-    const l = computeLayout(width, height, 7, 7)
-    expect(l.slots.y + l.slots.height).toBeLessThanOrEqual(l.board.y)
+const screens = [[360, 524], [361, 687], [360, 560], [430, 740], [995, 561], [1920, 950]]
+
+test.each(screens.flatMap(([width, height]) => [false, true].map((hasHint) => [width, height, hasHint] as const)))(
+  'screen %i×%i, hint %s: areas, slots and customers stay inside, apart and on whole pixels',
+  (width, height, hasHint) => {
+    const l = computeLayout(width, height, 7, 7, hasHint)
+    const above = [l.top, l.queue, l.slots, ...(l.hint ? [l.hint] : [])]
+    expect(above).toHaveLength(hasHint ? 4 : 3)
+    expect(l.top.y).toBe(0)
+    above.forEach((area, i) => {
+      expect(area.y + area.height).toBeLessThanOrEqual((above[i + 1] ?? l.board).y)
+    })
     expect(l.board.y + l.board.height).toBeLessThanOrEqual(l.bar.y)
     expect(l.bar.y + l.bar.height).toBe(height)
     expect(l.board.x).toBeGreaterThanOrEqual(0)
@@ -97,16 +120,16 @@ test.each([12, 4])('a jump rises %i above where it starts and lands on its goal'
 })
 
 test('a bike turns on the edge of the yard, but above the bar and never behind its own place', () => {
-  // The yard ends 4 above the bar here, so half a bike would hang over it.
+  // The yard ends 6 above the bar here, so half a bike would hang over it.
   const l = computeLayout(360, 560, 7, 6)
   const last = cellCenter(l, { row: 6, col: 2 })
   expect(turningPoint(l, last, { x: 0, y: l.cell / 2 })).toEqual({ x: last.x, y: l.bar.y - 28 })
   // With room below the yard it goes all the way.
-  const small = computeLayout(360, 560, 6, 6)
+  const small = computeLayout(360, 600, 6, 6)
   const from = cellCenter(small, { row: 5, col: 2 })
   expect(turningPoint(small, from, { x: 0, y: small.cell / 2 })).toEqual({ x: from.x, y: from.y + small.cell / 2 })
   // On the smallest screen the last row is as low as a bike can get.
-  const tight = computeLayout(360, 500, 7, 7)
+  const tight = computeLayout(360, 524, 7, 7)
   const lowest = cellCenter(tight, { row: 6, col: 0 })
   expect(turningPoint(tight, lowest, { x: 0, y: tight.cell / 2 })).toEqual(lowest)
   expect(turningPoint(l, last, { x: -100, y: 0 })).toEqual({ x: last.x - 100, y: last.y })

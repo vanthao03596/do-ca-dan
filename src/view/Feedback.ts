@@ -5,13 +5,15 @@ import hornUrl from '../assets/sound/horn.wav'
 import loseUrl from '../assets/sound/lose.wav'
 import standUrl from '../assets/sound/stand.wav'
 import startUrl from '../assets/sound/start.wav'
+import talkUrl from '../assets/sound/talk.wav'
 import winUrl from '../assets/sound/win.wav'
 import type { Settings } from '../session/settings.ts'
 
-export type SoundName = 'start' | 'drive' | 'horn' | 'fall' | 'stand' | 'win' | 'lose'
+export type SoundName = 'start' | 'drive' | 'horn' | 'fall' | 'stand' | 'win' | 'lose' | 'talk'
 
 const URLS: Record<SoundName, string> = {
   start: startUrl, drive: driveUrl, horn: hornUrl, fall: fallUrl, stand: standUrl, win: winUrl, lose: loseUrl,
+  talk: talkUrl,
 }
 /** A sound that could not start within this time no longer fits what is on screen. */
 const MAX_LATE_MS = 150

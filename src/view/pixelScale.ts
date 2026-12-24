@@ -1,5 +1,5 @@
 export const MIN_WIDTH = 360
-export const MIN_HEIGHT = 500
+export const MIN_HEIGHT = 524
 
 /** The smallest touch area in CSS points (G-02). */
 export const MIN_TOUCH_POINTS = 44
