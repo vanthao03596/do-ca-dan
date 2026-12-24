@@ -1,4 +1,4 @@
-<!-- Bản chụp ngày 2026-12-24 (rev 23) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
+<!-- Bản chụp ngày 2026-12-24 (rev 26) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
 
 # Đổ Cả Dàn: tài liệu yêu cầu game
 
@@ -138,7 +138,7 @@ Màn hình chơi có bốn vùng xếp từ trên xuống, để mắt đi theo 
 
 | Vùng | Nội dung |
 | --- | --- |
-| Hàng khách | Hai khách đầu hàng đứng sát lề, to và sáng hơn. Các khách sau xếp mờ dần, nhìn được ít nhất 6 người. |
+| Hàng khách | Hai khách đầu hàng đứng trước rào, màu sáng. Các khách sau đứng sau rào, tối dần, nhìn được ít nhất 6 người. |
 | Chỗ chờ | 3 ô, ô trống có viền nét đứt. Khi 2 ô đã có xe, ô còn lại nhấp nháy cảnh báo. |
 | Bãi xe | Lưới xe, chiếm khoảng 60% chiều cao màn hình. |
 | Thanh dưới | Số lượt đổ còn lại, nút chơi lại, số màn. |
@@ -154,7 +154,7 @@ Màn hình chơi có bốn vùng xếp từ trên xuống, để mắt đi theo 
 
 ## Hình ảnh và âm thanh
 
-Phong cách là hoạt hình chibi vui nhộn, góc nhìn chéo từ trên xuống, bối cảnh phố Việt Nam. Xe máy vốn mảnh và khó nhìn màu, nên hình vẽ ưu tiên đọc được trước, giống thật sau.
+Phong cách là hoạt hình chibi vui nhộn, vẽ true pixel 2D, góc nhìn chéo từ trên xuống, bối cảnh phố Việt Nam. Xe máy vốn mảnh và khó nhìn màu, nên hình vẽ ưu tiên đọc được trước, giống thật sau.
 
 | Mã | Yêu cầu | Mức |
 | --- | --- | --- |
@@ -164,13 +164,14 @@ Phong cách là hoạt hình chibi vui nhộn, góc nhìn chéo từ trên xuố
 | H-04 | Không dùng tên, logo hay đồng phục của hãng xe hoặc ứng dụng gọi xe có thật. | Phải |
 | H-05 | Nhân vật và vật cản là thiết kế riêng, không vẽ lại nhân vật của game khác. | Phải |
 | H-06 | Sau cú đổ, chủ xe hoặc người đứng gần có một phản ứng hài, đổi ngẫu nhiên trong ít nhất 3 kiểu. | Nên |
+| H-07 | Mọi thứ trên màn hình, kể cả chữ và nút, dùng chung một cỡ pixel và một bảng màu. Lúc chạy không phóng, xoay hay làm mờ hình. | Phải |
 
 ### Danh sách tài nguyên cho bản thử
 
 | Nhóm | Cần có |
 | --- | --- |
 | Xe | 1 mẫu xe × 4 màu × 4 hướng, tư thế đứng và tư thế ngã |
-| Khách | 1 mẫu × 4 màu mũ, dáng đứng chờ và dáng ngồi sau xe |
+| Khách | 1 mẫu × 4 màu mũ, dáng đứng chờ và dáng ngồi lái xe |
 | Vật cản | Xe nước mía, gốc cây, chó ngủ; mỗi thứ chiếm 1 ô |
 | Nền | Mặt bãi, vỉa hè, chỗ chờ sát lề |
 | Âm thanh | Nổ máy, chạy đi, còi, tiếng ngã nối tiếp, tiếng dựng xe, thắng, thua |
@@ -204,6 +205,7 @@ Với năm màn thử, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất kh
 | Thua | Lý do, số xe còn lại, nước đi làm hỏng |
 | Thắng | Thời gian, số lần đổ, số sao |
 | Chơi lại | Bấm giữa chừng hay sau khi thua |
+| Lùi lại | Số thứ tự của nước đi làm hỏng vừa được bỏ |
 
 Mọi bản ghi đều kèm thời điểm, mã phiên và mã người thử. Mã người thử lấy từ đường dẫn, ví dụ `?player=7`.
 
@@ -310,8 +312,12 @@ Rủi ro lớn nhất là người chơi không đoán được hàng xe sẽ d�
 ### Câu hỏi cần chốt
 
 - [ ] Game nhắm người chơi Việt Nam trước hay ra quốc tế ngay? Câu trả lời quyết định tên game và mức độ địa phương của hình ảnh.
-- [ ] Hình ảnh là 2D pixel, 2D vẽ mượt hay 3D?
-- [ ] Ai vẽ và ai làm âm thanh, hay dùng tài nguyên mua sẵn?
+- [x] Hình ảnh là 2D pixel, 2D vẽ mượt hay 3D?
+
+    True pixel 2D, theo H-07.
+- [x] Ai vẽ và ai làm âm thanh, hay dùng tài nguyên mua sẵn?
+
+    Tự làm. Hình do công cụ tạo ảnh vẽ, rồi chương trình đưa về đúng lưới pixel. Âm thanh 8-bit do chương trình tạo.
 - [ ] Bản thử làm trên trình duyệt hay làm thẳng bằng công cụ game như Unity?
 - [ ] Tên “Đổ Cả Dàn” đã có ai dùng trên các kho ứng dụng chưa?
 
@@ -322,3 +328,7 @@ Rủi ro lớn nhất là người chơi không đoán được hàng xe sẽ d�
 | 24/12/2026 | Màn 2 | Bắt buộc đổ 1 lần, trước là 0. Một xe màu C dời từ hàng 6, cột 3 sang hàng 5, cột 5 và quay đầu lên. Chơi thử thấy bỏ qua bàn tay vẫn được 3 sao, nên không học được vì sao cần đổ. |
 | 24/12/2026 | Đ-06 | Thêm nháy đỏ thứ đang chặn, để người chơi biết vì sao xe không đi được. |
 | 24/12/2026 | Sự kiện cần ghi | Thêm sự kiện nhấn giữ xem trước, mã phiên và mã người thử, để tách kết quả của từng người. |
+| 24/12/2026 | Hình ảnh, H-07 | Chốt true pixel 2D và thêm H-07, để xe, người, chữ và nút trông cùng một bộ. |
+| 24/12/2026 | Hàng khách | Hai khách đầu hàng đứng trước rào, thay cho vẽ to hơn. Theo H-07 thì không phóng hình. |
+| 24/12/2026 | Khách | Khách ngồi lái xe thay cho ngồi sau, vì trên xe không có tài xế. |
+| 24/12/2026 | Sự kiện cần ghi | Thêm sự kiện lùi lại, vì bản thử đã có nút quay về nước còn thắng được (K-06). |
