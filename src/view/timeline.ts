@@ -5,6 +5,8 @@ export const LIE_MS = 160
 export const STAND_MS = 120
 /** Shorter than a fall, so that each bike knocks over the next one while it is still falling. */
 const NEXT_MS = 70
+/** A knocked bike slides on after it fell, at an even speed, so that it does not end up on top of the next one. */
+export const SLIDE_MS = FALL_MS + NEXT_MS
 
 /**
  * When each bike of a row starts to fall and to stand up, and when the last one stands.

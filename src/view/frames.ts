@@ -20,17 +20,17 @@ const ICONS: readonly IconName[] = ['sound-on', 'sound-off', 'vibration-on', 'vi
 const OBSTACLES = ['cart', 'dog', 'stump'] as const
 
 const VIEW: Record<Dir, string> = { '^': 'back', 'v': 'front', '<': 'left', '>': 'right' }
+const PUSH: Record<Dir, string> = { '^': 'up', 'v': 'down', '<': 'left', '>': 'right' }
 
 /**
  * `push` is the direction the bike is knocked in, needed only for 'tilt' and 'lie'.
- * A pose that has no frame of its own gives the standing frame.
+ * A bike is only ever knocked over sideways: a push along its own axis gives the standing frame.
  */
 export function bikeFrame(color: Color, dir: Dir, pose: BikePose = 'stand', push?: Dir): string {
   const stand = `bike-${color}-${VIEW[dir]}`
   if (pose === 'stand') return stand
   if (pose === 'ghost') return `${stand}-ghost`
-  if (isSideways(dir)) return pose === 'lie' ? `${stand}-lie` : stand
-  return push && isSideways(push) ? `${stand}-${pose}-${VIEW[push]}` : stand
+  return push && isSideways(push) !== isSideways(dir) ? `${stand}-${pose}-${PUSH[push]}` : stand
 }
 
 export function iconFrame(name: IconName): string {

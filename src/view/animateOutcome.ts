@@ -10,14 +10,11 @@ import type { Feedback } from './Feedback.ts'
 import type { HudView } from './HudView.ts'
 import { slotCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
-import { FALL_MS, RAM_MS, STAND_MS, toppleTimeline } from './timeline.ts'
+import { FALL_MS, RAM_MS, SLIDE_MS, STAND_MS, toppleTimeline } from './timeline.ts'
 
 const DRIVE_MS = 220
 const DEPART_MS = 180
 const BOUNCE_BACK_MS = 150
-/** A bike jumps this far when it lands, once up and down. */
-const LANDING_HOP = 2
-const LANDING_HOP_MS = 80
 /** Each bike of a row sounds one semitone higher than the one before it, in cents. */
 const FALL_DETUNE = 100
 const MAX_FALL_DETUNE = 1200
@@ -144,17 +141,15 @@ function toppleRow({ scene, feedback, layout, finish }: Stage, row: BikeView[], 
       targets: bike,
       tweens: [
         {
-          // Slow at first, so that it reaches the next bike about when that one starts to fall.
-          x: { value: landing.x, ease: 'Quad.easeIn' }, y: { value: landing.y, ease: 'Quad.easeIn' },
-          lean: 2, delay: fallAt[index], duration: FALL_MS, ease: 'Linear',
+          ...landing, lean: { value: 2, duration: FALL_MS },
+          delay: fallAt[index], duration: SLIDE_MS, ease: 'Linear',
           onStart: () => {
             feedback.play('fall', Math.min(index * FALL_DETUNE, MAX_FALL_DETUNE))
             feedback.vibrate(FALL_VIBRATION_MS)
           },
         },
-        { y: landing.y - LANDING_HOP, duration: LANDING_HOP_MS / 2, ease: 'Quad.easeOut', yoyo: true },
         {
-          lean: 0, delay: standAt[index] - fallAt[index] - FALL_MS - LANDING_HOP_MS, duration: STAND_MS, ease: 'Linear',
+          lean: 0, delay: standAt[index] - fallAt[index] - SLIDE_MS, duration: STAND_MS, ease: 'Linear',
           onStart: () => feedback.play('stand'),
         },
       ],

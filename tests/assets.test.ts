@@ -6,8 +6,10 @@ test('names bike frames by colour, view and fall', () => {
   expect(bikeFrame('A', '^')).toBe('bike-A-back')
   expect(bikeFrame('B', 'v', 'tilt', '<')).toBe('bike-B-front-tilt-left')
   expect(bikeFrame('C', '^', 'lie', '>')).toBe('bike-C-back-lie-right')
-  expect(bikeFrame('D', '<', 'lie', 'v')).toBe('bike-D-left-lie')
-  expect(bikeFrame('D', '>', 'tilt', '^')).toBe('bike-D-right')
+  expect(bikeFrame('D', '<', 'lie', 'v')).toBe('bike-D-left-lie-down')
+  expect(bikeFrame('D', '>', 'tilt', '^')).toBe('bike-D-right-tilt-up')
+  expect(bikeFrame('A', '>', 'lie', '<')).toBe('bike-A-right')
+  expect(bikeFrame('A', '^', 'tilt', 'v')).toBe('bike-A-back')
   expect(bikeFrame('A', '>', 'ghost')).toBe('bike-A-right-ghost')
 })
 

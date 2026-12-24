@@ -55,6 +55,11 @@ BEAM_SOLID = 2
 TILT_DEGREES = 40
 # The bike tips over a point a quarter of its height above the ground.
 TILT_PIVOT = (24, 36)
+# A bike seen from the side falls away from the viewer or towards him, so it looks lower instead of turned.
+# For each pose: its height, and how far the top moves towards the tail for each pixel of height.
+TIPS = {'tilt-up': (0.8, 0.25), 'lie-up': (0.6, 0.5), 'tilt-down': (0.6, 0)}
+# Where the wheels stand. They stay there.
+TIP_PIVOT = (24, 43)
 
 CUSTOMER_GROUPS = ['line', 'A', 'white', 'fair', 'skin', 'seat', 'tyre']
 CUSTOMER_FILES = {'stand': ('khach-dung', (24, 40)), 'sit': ('khach-ngoi', (24, 32))}
@@ -208,12 +213,16 @@ def bike_poses(name, bike, view, badge):
     yield frame('', lit, disc)
     yield frame('-ghost', checkered(lit), disc)
 
+    big = enlarge(canvas)
     if view in ('left', 'right'):
-        yield frame('-lie', ImageOps.flip(canvas), (disc[0], canvas.height - 1 - disc[1]))
+        ground = (origin + TIP_PIVOT[0], origin + TIP_PIVOT[1])
+        for pose, (height, shift) in TIPS.items():
+            shift *= -1 if view == 'right' else 1
+            yield frame(f'-{pose}', tip_enlarged(big, height, shift, ground), tip_pixel(disc, height, shift, ground))
+        yield frame('-lie-down', ImageOps.flip(canvas), (disc[0], canvas.height - 1 - disc[1]))
         return
     pivot = (origin + TILT_PIVOT[0], origin + TILT_PIVOT[1])
     middle = (canvas.width // 2, canvas.height // 2)
-    big = enlarge(canvas)
     for side, sign in (('left', 1), ('right', -1)):
         tilt, lie = sign * TILT_DEGREES, sign * 90
         yield frame(f'-tilt-{side}', rotate_enlarged(big, tilt, pivot), turn_pixel(disc, tilt, pivot))
@@ -231,6 +240,12 @@ def turn_pixel(pixel, degrees, pivot):
     dx, dy = pixel[0] + 0.5 - pivot[0], pixel[1] + 0.5 - pivot[1]
     cos, sin = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
     return math.floor(pivot[0] + dx * cos + dy * sin), math.floor(pivot[1] - dx * sin + dy * cos)
+
+
+def tip_pixel(pixel, height, shift, pivot):
+    """Where a pixel lands in `tip_enlarged`."""
+    dx, dy = pixel[0] + 0.5 - pivot[0], pixel[1] + 0.5 - pivot[1]
+    return math.floor(pivot[0] + dx - shift * dy), math.floor(pivot[1] + dy * height)
 
 
 def draw_beam(image, view, origin):
@@ -257,7 +272,7 @@ def checkered(image):
     return result
 
 
-# RotSprite: enlarge 8 times without new colours, rotate, then sample the middle of each block.
+# RotSprite: enlarge 8 times without new colours, rotate or tip, then sample the middle of each block.
 
 def enlarge(image):
     for _ in range(3):
@@ -266,9 +281,33 @@ def enlarge(image):
 
 
 def rotate_enlarged(big, degrees, pivot):
-    turned = big.rotate(degrees, Image.Resampling.NEAREST, center=(pivot[0] * 8, pivot[1] * 8))
+    return sample(big.rotate(degrees, Image.Resampling.NEAREST, center=(pivot[0] * 8, pivot[1] * 8)))
+
+
+def tip_enlarged(big, height, shift, pivot):
+    """Presses the picture down to `height` of its size and moves its top sideways. The row of `pivot` stays."""
+    ground = pivot[1] * 8
+    # From each new pixel back to the old one.
+    slant = shift / height
+    matrix = (1, slant, -slant * ground, 0, 1 / height, ground - ground / height)
+    return outlined(sample(big.transform(big.size, Image.Transform.AFFINE, matrix, Image.Resampling.NEAREST)))
+
+
+def outlined(image):
+    """Closes the outline where pressing the picture down has lost a row of it."""
+    line = color_of('line')
+    result = image.copy()
+    for y in range(1, image.height - 1):
+        for x in range(1, image.width - 1):
+            around = [image.getpixel(spot) for spot in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))]
+            if image.getpixel((x, y)) == CLEAR and any(color not in (CLEAR, line) for color in around):
+                result.putpixel((x, y), line)
+    return result
+
+
+def sample(big):
     small = Image.new('RGBA', (big.width // 8, big.height // 8))
-    old, new = turned.load(), small.load()
+    old, new = big.load(), small.load()
     for y in range(small.height):
         for x in range(small.width):
             new[x, y] = old[x * 8 + 4, y * 8 + 4]
