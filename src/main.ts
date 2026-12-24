@@ -24,6 +24,12 @@ const game = new Phaser.Game({
 
 window.addEventListener('resize', onResize)
 
+// Browsers offer service workers only over HTTPS and on localhost.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // Without the worker the game still plays, it only needs the network.
+  navigator.serviceWorker.register('sw.js').catch(() => {})
+}
+
 function onResize(): void {
   const { width, height, zoom } = currentScale()
   const { scale } = game
