@@ -214,6 +214,7 @@ export class Game extends Phaser.Scene {
     if (!outcome) return
     this.board.showPreview(outcome, this.session.state)
     this.previewPointerId = pointerId
+    this.hud.markCustomers(false)
     this.guide.react(this.session.stepsDone > stepsDone)
   }
 
@@ -277,7 +278,9 @@ export class Game extends Phaser.Scene {
     if (!result) return
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
-    this.guide.react(this.session.stepsDone > stepsDone && result.status.kind !== 'lost')
+    // Nothing to say while the losing car drives, neither the words nor praise for the move before.
+    if (result.status.kind === 'lost') this.guide.show(null, null, null)
+    else this.guide.react(this.session.stepsDone > stepsDone)
     this.isAnimating = true
     const { board, hud, feedback, layout } = this
     animateOutcome({ scene: this, board, hud, feedback, result, layout, onDone: () => this.onSettled() })
