@@ -24,6 +24,8 @@ export class HudView {
   private readonly root: Phaser.GameObjects.Container
   private slotCars: (Phaser.GameObjects.Container | undefined)[] = []
   private customers: Phaser.GameObjects.Container[] = []
+  private topplesText!: Phaser.GameObjects.Text
+  private levelNumber = 1
 
   constructor(scene: Phaser.Scene, handlers: HudHandlers) {
     this.scene = scene
@@ -31,8 +33,9 @@ export class HudView {
     this.root = scene.add.container()
   }
 
-  /** Throws away everything drawn or moving and draws `state` again. */
-  render(state: GameState, layout: Layout, levelNumber: number): void {
+  /** Throws away everything drawn or moving and draws `state` again. Keeps the level number if none is given. */
+  render(state: GameState, layout: Layout, levelNumber = this.levelNumber): void {
+    this.levelNumber = levelNumber
     this.scene.tweens.killTweensOf(this.root.list)
     this.root.removeAll(true)
 
@@ -48,6 +51,15 @@ export class HudView {
   /** Undefined for customers too far back to be drawn. */
   customer(index: number): Phaser.GameObjects.Container | undefined {
     return this.customers[index]
+  }
+
+  /** Points at the counter when a topple fails because none are left. Lasts until it ends or the next `render`. */
+  flashTopples(): void {
+    this.topplesText.setColor('#ff5a5a')
+    this.scene.tweens.add({
+      targets: this.topplesText, alpha: 0.2, duration: 90, yoyo: true, repeat: 2,
+      onComplete: () => this.topplesText.setColor(FONT.color),
+    })
   }
 
   private renderCustomers({ queue, pickable }: GameState, layout: Layout): void {
@@ -100,9 +112,10 @@ export class HudView {
   private renderBar({ topplesLeft }: GameState, bar: Rect, levelNumber: number): void {
     const left = bar.x + BAR_MARGIN
     const middle = bar.y + bar.height / 2
+    this.topplesText = this.scene.add.text(left, middle, `Lượt đổ: ${topplesLeft}`, { ...FONT, fontSize: 36 })
     this.root.add([
       this.scene.add.text(left, middle, `Màn ${levelNumber}`, { ...FONT, fontSize: 32 }).setOrigin(0, 1),
-      this.scene.add.text(left, middle, `Lượt đổ: ${topplesLeft}`, { ...FONT, fontSize: 36 }).setOrigin(0, 0),
+      this.topplesText.setOrigin(0, 0),
     ])
 
     const { width, height, gap } = BUTTON

@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import type { TapOutcome } from '../rules/tap.ts'
 import type { Car, Dir, GameState } from '../rules/types.ts'
 import { cellCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
@@ -6,36 +7,96 @@ import { drawSymbol, OBSTACLE_COLOR, PALETTE, YARD_COLOR } from './palette.ts'
 
 const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }
 
+/** How much of its cell a car or an obstacle fills. */
+export const BODY_SIZE = 0.84
+const PRESSED_SCALE = 0.86
+const GHOST_ALPHA = 0.4
+
 /** The yard: ground, obstacles and the cars still parked in it. */
 export class BoardView {
   private readonly scene: Phaser.Scene
   private readonly root: Phaser.GameObjects.Container
   private readonly cars = new Map<number, Phaser.GameObjects.Container>()
+  private layout!: Layout
+  private pressedId: number | null = null
+  private preview: Phaser.GameObjects.Container | null = null
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
     this.root = scene.add.container()
   }
 
-  /** Throws away everything drawn or moving and draws `state` again. */
+  /** Throws away everything drawn or moving and draws `state` again. A pressed car still looks pressed. */
   render(state: GameState, layout: Layout): void {
     this.scene.tweens.killTweensOf(this.root.list)
     this.root.removeAll(true)
     this.cars.clear()
+    this.preview = null
+    this.layout = layout
 
     this.root.add(this.createGround(state, layout))
     for (const car of state.cars) {
       const { x, y } = cellCenter(layout, car)
       const view = createCar(this.scene, car, x, y, layout.cell)
-      // The whole cell takes the touch, not only the drawn body.
-      view.setSize(layout.cell, layout.cell).setInteractive()
       this.cars.set(car.id, view)
       this.root.add(view)
     }
+    this.setPressed(this.pressedId)
   }
 
   car(id: number): Phaser.GameObjects.Container | undefined {
     return this.cars.get(id)
+  }
+
+  /**
+   * The car drawn at this point right now, even in the middle of an animation. The whole cell takes the touch.
+   * A car driving over others is drawn on top, but must not steal a tap meant for the parked car below.
+   */
+  carAt(x: number, y: number): number | null {
+    const reach = this.layout.cell / 2
+    const under = [...this.cars].filter(
+      ([, view]) => Math.abs(x - view.x) <= reach && Math.abs(y - view.y) <= reach,
+    )
+    under.sort(([, a], [, b]) => this.root.getIndex(a) - this.root.getIndex(b))
+    return under[0]?.[0] ?? null
+  }
+
+  setPressed(carId: number | null): void {
+    if (this.pressedId !== null) this.car(this.pressedId)?.setScale(1)
+    this.pressedId = carId
+    if (carId !== null) this.car(carId)?.setScale(PRESSED_SCALE)
+  }
+
+  /** Shows what a tap would do. `state` must be the one drawn now. */
+  showPreview(outcome: TapOutcome, state: GameState): void {
+    this.clearPreview()
+    const car = state.cars.find((c) => c.id === outcome.carId)
+    if (!car) return
+
+    const { cell } = this.layout
+    const { x, y } = cellCenter(this.layout, car)
+    // From the nose of the car to outside the yard, or to whatever is in the way.
+    const from = forward(car.dir, (BODY_SIZE / 2) * cell)
+    const length = outcome.path.length + 1 - (outcome.kind === 'exit' ? 0 : BODY_SIZE / 2)
+    const to = forward(car.dir, length * cell)
+    const trail = this.scene.add.graphics()
+    trail.lineStyle(cell * 0.2, 0xffffff, 0.6).lineBetween(x + from.x, y + from.y, x + to.x, y + to.y)
+
+    this.preview = this.scene.add.container(0, 0, trail)
+    this.root.add(this.preview)
+    if (outcome.kind !== 'topple') return
+
+    const step = forward(car.dir, cell)
+    for (const toppled of state.cars.filter((c) => outcome.toppled.includes(c.id))) {
+      const spot = cellCenter(this.layout, toppled)
+      const ghost = createCar(this.scene, toppled, spot.x + step.x, spot.y + step.y, cell)
+      this.preview.add(ghost.setAlpha(GHOST_ALPHA))
+    }
+  }
+
+  clearPreview(): void {
+    this.preview?.destroy()
+    this.preview = null
   }
 
   private createGround(state: GameState, layout: Layout): Phaser.GameObjects.Graphics {
@@ -43,7 +104,7 @@ export class BoardView {
     const ground = this.scene.add.graphics()
     ground.fillStyle(YARD_COLOR).fillRoundedRect(board.x, board.y, board.width, board.height, cell * 0.16)
 
-    const size = cell * 0.84
+    const size = cell * BODY_SIZE
     ground.fillStyle(OBSTACLE_COLOR)
     for (const obstacle of state.obstacles) {
       const { x, y } = cellCenter(layout, obstacle)
@@ -53,11 +114,16 @@ export class BoardView {
   }
 }
 
+/** The offset of a point `distance` ahead of a car facing `dir`. */
+export function forward(dir: Dir, distance: number): Phaser.Math.Vector2 {
+  return new Phaser.Math.Vector2().setToPolar(ARROW_ANGLE[dir], distance)
+}
+
 /** Draws a car centred on (x, y) for a cell of the given size. */
 export function createCar(
   scene: Phaser.Scene, car: Car, x: number, y: number, cell: number,
 ): Phaser.GameObjects.Container {
-  const size = cell * 0.84
+  const size = cell * BODY_SIZE
   const body = scene.add.graphics()
   body.fillStyle(PALETTE[car.color].fill).fillRoundedRect(-size / 2, -size / 2, size, size, size * 0.2)
   drawSymbol(body, car.color, 0, 0, size * 0.42)
