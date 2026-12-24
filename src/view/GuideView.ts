@@ -32,21 +32,28 @@ export class GuideView {
   private readonly scene: Phaser.Scene
   private readonly config: RulesConfig
   private readonly onTalk: () => void
-  /** Every tween here is one of an object directly in it, so that `clear` stops them all. */
-  private readonly root: Phaser.GameObjects.Container
+  // Every tween here is one of an object directly in one of these two, so that `clear` stops them all.
+  /** The strip with the portrait and the words. */
+  private readonly wordsLayer: Phaser.GameObjects.Container
   /** The hand and the ring around its finger. */
-  private pointer: Phaser.GameObjects.Image[] = []
+  private readonly handLayer: Phaser.GameObjects.Container
   /** Where the words are now, null while there are none. */
   private strip: Rect | null = null
   /** The last words, unless praise or a new attempt came after them. The guard does not say the same twice. */
   private lastSaid: HintKey | null = null
 
-  /** `onTalk` runs whenever the guard starts to talk. */
-  constructor(scene: Phaser.Scene, config: RulesConfig, onTalk: () => void) {
+  /**
+   * Create it after the views the hand points at. `wordsLayer` is an empty container for this view alone, created
+   * before those views, so that cars drive in front of the words. `onTalk` runs whenever the guard starts to talk.
+   */
+  constructor(
+    scene: Phaser.Scene, config: RulesConfig, wordsLayer: Phaser.GameObjects.Container, onTalk: () => void,
+  ) {
     this.scene = scene
     this.config = config
+    this.wordsLayer = wordsLayer
     this.onTalk = onTalk
-    this.root = scene.add.container()
+    this.handLayer = scene.add.container()
   }
 
   /** Draws the strip and the hand again. Null for `hint` or `strip` removes both. */
@@ -65,9 +72,7 @@ export class GuideView {
 
   /** A move has begun: takes the hand away. Praises until the next `show` if it finished a step. */
   react(isStepDone: boolean): void {
-    this.scene.tweens.killTweensOf(this.pointer)
-    for (const image of this.pointer) image.destroy()
-    this.pointer = []
+    this.empty(this.handLayer)
     if (!isStepDone || !this.strip) return
     this.clear()
     this.drawStrip(this.strip, 'cheer', TEXT.praise)
@@ -80,9 +85,13 @@ export class GuideView {
   }
 
   private clear(): void {
-    this.scene.tweens.killTweensOf(this.root.list)
-    this.root.removeAll(true)
-    this.pointer = []
+    this.empty(this.wordsLayer)
+    this.empty(this.handLayer)
+  }
+
+  private empty(layer: Phaser.GameObjects.Container): void {
+    this.scene.tweens.killTweensOf(layer.list)
+    layer.removeAll(true)
   }
 
   /** Returns the portrait. */
@@ -95,7 +104,7 @@ export class GuideView {
     const text = addText(this.scene, x + WORDS.x, y + WORDS.y, words, { maxWidth: WORDS.width })
     const lines = text.getTextBounds().wrappedText.split('\n').length
     text.y += (WORDS.maxLines - lines) * WORDS.lineHeight / 2
-    this.root.add([panel, portrait, text])
+    this.wordsLayer.add([panel, portrait, text])
     return portrait
   }
 
@@ -118,8 +127,7 @@ export class GuideView {
 
   private showBobbingHand(target: GuideTarget): void {
     const hand = this.createHand(target)
-    this.pointer = [hand]
-    this.root.add(this.pointer)
+    this.handLayer.add(hand)
     this.scene.tweens.add({
       targets: hand, y: target.y + target.side * HAND_BOB, duration: BOB_MS, ease: 'Sine.easeInOut',
       yoyo: true, repeat: -1,
@@ -130,8 +138,7 @@ export class GuideView {
     const { x, y, side } = target
     const hand = this.createHand(target)
     const ring = this.scene.add.image(x, y + side * RING_OFFSET, 'sprites', HOLD_FRAMES[0]).setVisible(false)
-    this.pointer = [ring, hand]
-    this.root.add(this.pointer)
+    this.handLayer.add([ring, hand])
     let step = 0
     this.scene.tweens.add({
       // Stays where it is: only the repeats matter.

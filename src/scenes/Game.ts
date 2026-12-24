@@ -116,6 +116,8 @@ export class Game extends Phaser.Scene {
 
     this.feedback = new Feedback(this, settings)
     this.backdrop = new Backdrop(this)
+    // Below everything that drives: the words must never cover a car.
+    const wordsLayer = this.add.container()
     this.hud = new HudView(this, {
       onRestart: (downTime) => {
         if (this.isLevelReady(downTime)) this.restart()
@@ -129,7 +131,7 @@ export class Game extends Phaser.Scene {
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)
-    this.guide = new GuideView(this, config, () => this.feedback.play('talk'))
+    this.guide = new GuideView(this, config, wordsLayer, () => this.feedback.play('talk'))
     this.overlay = new Overlay(this)
     this.startLevel(start.levelIndex, start.attempt)
 
