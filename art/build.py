@@ -54,12 +54,12 @@ TILT_DEGREES = 40
 # The bike tips over a point a quarter of its height above the ground.
 TILT_PIVOT = (24, 36)
 
-CUSTOMER_GROUPS = ['line', 'A', 'white', 'skin', 'seat', 'tail', 'tyre']
+CUSTOMER_GROUPS = ['line', 'A', 'white', 'fair', 'skin', 'seat', 'tyre']
 CUSTOMER_FILES = {'stand': ('khach-dung', (24, 40)), 'sit': ('khach-ngoi', (24, 32))}
 # The centre of the white disc on the helmet.
-HELMET_BADGE_CENTER = {'stand': (12, 10), 'sit': (9, 10)}
+HELMET_BADGE_CENTER = {'stand': (12, 8), 'sit': (10, 7)}
 # Where the sitting customer goes on the 48 × 48 bike that faces right.
-RIDER_OFFSET = (10, -6)
+RIDER_OFFSET = (12, -5)
 
 GUARD_GROUPS = ['line', 'metal', 'white', 'skin', 'seat', 'tail', 'tyre', 'leaf']
 GUARD_FILES = {'guard-headache': 'om-dau', 'guard-jump': 'nhay-dung', 'guard-cry': 'ngoi-khoc'}

@@ -1,0 +1,23 @@
+Create exactly ONE square image (1024x1024).
+
+Three images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: small chibi riders on two-wheelers in a pixel-art game, enlarged. Take from it only the manner: how a big-headed chibi rider sits: the head seen from the side with one block eye, the very short body right under it, the arm reaching forward to the handlebar, the bent leg. Do NOT copy any character or object from it. The subject below is a different, original design.
+
+The THIRD image is exactly the person to draw: the same half-shell helmet, strap, hair, face, skin, white T-shirt, dark brown trousers and sandals, the same huge head on a tiny body.
+
+Draw this same person ONCE more, now seen in a strict side view, facing RIGHT, SITTING as on the seat of a scooter with an upright back, but with NO scooter, no seat and no handlebar in the picture: only the person, sitting on nothing.
+
+The helmet from the side: the same Vietnamese half-shell motorbike helmet, bright cobalt blue with a lighter blue highlight at the upper left. It covers only the top half of the head and ends in a level edge ABOVE the ear; it is close-fitting, with a high rounded dome, never a ball around the whole head and never a mushroom. At its front, at the RIGHT, a short stiff darker-blue peak sticks out over the forehead. In the middle of the shell is the same plain, perfectly round, completely blank cream-white disc, very large: two thirds of the shell's height, with a rim of blue all around it. The disc lies wholly on the shell and touches neither the shell's lower edge nor its front edge.
+
+Under the shell the head is open: short black-brown hair at the back of the head and at the temple, one visible ear, and a large face in profile looking RIGHT with one simple dark block eye, a tiny nose, a small smile and a little blush. The same reddish-brown strap, two blocks thick, runs from the shell in front of the ear down across the bare cheek to under the chin, with skin on both sides of it.
+
+Measured from the top of the helmet to the sole: the shell takes the top 47 percent, the open face and hair the next 21 percent, the body with arm and leg only the last 32 percent. The very short body in the white T-shirt sits directly under the head. The near arm reaches straight forward to the RIGHT, level, just below the chin, and ends in a small closed fist, no further out than the peak. The bottom is at the lower left; the thigh lies level pointing RIGHT, the knee is bent, the short shin goes down and the foot in its reddish-brown sandal is flat, pointing RIGHT, with bare toes. Only the near arm and the near leg are seen. Only the helmet is blue: nothing else on the figure is blue.
+
+Draw it ONCE, large and centred, filling about four fifths of the picture's height, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole figure is only about 32 blocks tall and 22 blocks wide. Each colour has two or three flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.

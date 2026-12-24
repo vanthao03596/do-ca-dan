@@ -1,0 +1,18 @@
+Create exactly ONE square image (1024x1024).
+
+Three images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: small chibi riders on two-wheelers in a pixel-art game, enlarged. Take from it only the manner: how a big-headed chibi rider sits and the simple face from the side. Do NOT copy any character or object from it. The THIRD image is the picture to correct. Draw exactly this person again: the same pose, proportions, helmet with peak and disc, face, hair, ears, clothes and sandals, in the same place and at the same size. Make ONLY these changes:
+
+1. The helmet strap must be plain to see even when the picture is very small. It is a warm mid brown (#ae552e), clearly darker than the skin and clearly lighter than the outline, two blocks thick, and it lies DIRECTLY on the skin: there is NO dark line and NO hair along its edges, only bare skin on both sides of it. It runs from the helmet in front of the ear, straight down over the bare cheek to under the chin.
+2. The peak of the helmet is one flat, clearly DARKER blue (#003cbe) over its whole height, three blocks high, so that it stands out from the bright blue shell (#1668ff). There is no black or navy line above it: the bright shell and the dark peak meet directly.
+3. The hair ends behind the ear; between ear, strap and face there is only skin, so the face looks larger.
+4. The disc stays a perfect circle, wholly on the bright shell, with bright blue all around it.
+
+Draw it ONCE, large and centred, filling about nine tenths of the picture's height, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole figure is only about 32 blocks tall and 21 blocks wide. Each colour has two or three flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.
