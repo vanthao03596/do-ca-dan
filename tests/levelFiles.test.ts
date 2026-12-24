@@ -45,11 +45,11 @@ test('keeps the handmade levels and takes the first candidate for the others', (
   expect(levels[5]).toEqual({ id: 6, par: 1, queue: 'AB', map: blocked.map })
 })
 test('names the level that has no candidate', () => {
-  expect(() => assembleLevels(kept, {})).toThrow(/level 4/i)
-  expect(() => assembleLevels(kept, { ...fullPool, 6: { round: 0, candidates: [] } })).toThrow(/level 6/i)
+  expect(() => assembleLevels(kept, {})).toThrow(/^Màn 4 /)
+  expect(() => assembleLevels(kept, { ...fullPool, 6: { round: 0, candidates: [] } })).toThrow(/^Màn 6 /)
 })
 test('names the handmade level that is not in the file', () => {
-  expect(() => assembleLevels(kept.filter(({ id }) => id !== 20), fullPool)).toThrow(/level 20/i)
+  expect(() => assembleLevels(kept.filter(({ id }) => id !== 20), fullPool)).toThrow(/^Màn 20 /)
 })
 
 test('swapping goes through all candidates and comes back', () => {
@@ -59,9 +59,9 @@ test('swapping goes through all candidates and comes back', () => {
   expect(swapCandidate(swapCandidate(once, 4), 4)).toEqual(pool)
 })
 test('does not swap a handmade level or an only candidate', () => {
-  expect(() => swapCandidate(pool, 20)).toThrow(/level 20/i)
-  expect(() => swapCandidate({ 4: { round: 0, candidates: [across] } }, 4)).toThrow(/level 4/i)
-  expect(() => swapCandidate({}, 4)).toThrow(/level 4/i)
+  expect(() => swapCandidate(pool, 20)).toThrow(/^Màn 20 /)
+  expect(() => swapCandidate({ 4: { round: 0, candidates: [across] } }, 4)).toThrow(/^Màn 4 /)
+  expect(() => swapCandidate({}, 4)).toThrow(/^Màn 4 .*npm run levels -- make 4$/)
 })
 
 test('drops candidates that look like a level chosen before, whichever slot was ready first', () => {
@@ -81,4 +81,9 @@ test('a slot without new candidates keeps the old ones and still counts the roun
   expect(mergeFound(pool, found, [])).toEqual({
     ...pool, 4: { round: 1, candidates: pool[4].candidates }, 7: { round: 0, candidates: [] },
   })
+})
+test('making a level again from round 0 never forgets a later round that found nothing better', () => {
+  const later: Pool = { ...pool, 4: { round: 3, candidates: [across] }, 7: { round: 2, candidates: [] } }
+  const found = new Map([4, 7].map((id) => [id, { round: 0, candidates: [] }]))
+  expect(mergeFound(later, found, [])).toEqual(later)
 })

@@ -28,11 +28,11 @@ export function assembleLevels(current: readonly Level[], pool: Pool): Level[] {
     const id = index + 1
     if (KEPT.includes(id)) {
       const level = current.find((other) => other.id === id)
-      if (!level) throw new Error(`Level ${id} is made by hand, and is missing from the level file`)
+      if (!level) throw new Error(`Màn ${id} làm bằng tay, nhưng không có trong levels.json`)
       return level
     }
     const candidate = pool[id]?.candidates[0]
-    if (!candidate) throw new Error(`Level ${id} has no candidate`)
+    if (!candidate) throw new Error(`Màn ${id} chưa có ứng viên nào`)
     const { par, queue, map } = candidate
     return { id, par, queue, map }
   })
@@ -40,16 +40,19 @@ export function assembleLevels(current: readonly Level[], pool: Pool): Level[] {
 
 /** The first candidate goes to the end. Throws for a kept level, and when there is no other candidate. */
 export function swapCandidate(pool: Pool, id: number): Pool {
-  if (KEPT.includes(id)) throw new Error(`Level ${id} is made by hand and has no candidates`)
+  if (KEPT.includes(id)) throw new Error(`Màn ${id} làm bằng tay, không có màn dự bị`)
   const entry = pool[id]
-  if (!entry || entry.candidates.length < 2) throw new Error(`Level ${id} has no other candidate`)
+  if (!entry || entry.candidates.length < 2) {
+    throw new Error(`Màn ${id} không còn màn dự bị nào khác, sinh màn mới bằng: npm run levels -- make ${id}`)
+  }
   const [first, ...others] = entry.candidates
   return { ...pool, [id]: { ...entry, candidates: [...others, first] } }
 }
 
 /**
  * Puts what was found into the pool, without the candidates that look like a level already chosen. Goes by level id,
- * so the order of `found` does not matter. A slot that gets nothing new keeps its old candidates.
+ * so the order of `found` does not matter. A slot that gets nothing new keeps its old candidates, and the later of
+ * the two rounds, so that the next round is one that was not tried yet.
  */
 export function mergeFound(pool: Pool, found: ReadonlyMap<number, PoolEntry>, handmade: readonly Level[]): Pool {
   const merged = { ...pool }
@@ -59,7 +62,10 @@ export function mergeFound(pool: Pool, found: ReadonlyMap<number, PoolEntry>, ha
 
   for (const [id, { round, candidates }] of [...found].sort(([a], [b]) => a - b)) {
     const fresh = candidates.filter(isNew)
-    merged[id] = { round, candidates: fresh.length > 0 ? fresh : (pool[id]?.candidates ?? []).filter(isNew) }
+    const old = pool[id] ?? { round, candidates: [] }
+    merged[id] = fresh.length > 0
+      ? { round, candidates: fresh }
+      : { round: Math.max(round, old.round), candidates: old.candidates.filter(isNew) }
     chosen.push(...merged[id].candidates.slice(0, 1).map(({ map }) => map))
   }
   return merged

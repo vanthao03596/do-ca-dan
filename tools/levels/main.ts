@@ -15,7 +15,7 @@ import type { Job } from './worker.ts'
 
 const LEVELS_FILE = fileURLToPath(new URL('../../src/levels/levels.json', import.meta.url))
 const POOL_FILE = fileURLToPath(new URL('./pool.json', import.meta.url))
-const USAGE = 'Cách dùng: npm run levels -- make [số màn …] | swap <số màn> | list'
+const USAGE = 'Cách dùng: npm run levels -- make all | make <số màn> … | swap <số màn> | list'
 
 const MADE = Array.from({ length: LEVEL_COUNT }, (_, index) => index + 1).filter((id) => !KEPT.includes(id))
 
@@ -29,7 +29,7 @@ try {
 }
 
 async function run([command, ...args]: string[]): Promise<void> {
-  if (command === 'make') await make(args.map(readId))
+  if (command === 'make' && args.length > 0) await make(args)
   else if (command === 'swap' && args.length === 1) swap(readId(args[0]))
   else if (command === 'list' && args.length === 0) list()
   else throw new Error(USAGE)
@@ -43,13 +43,13 @@ function readId(text: string): number {
   return id
 }
 
-/** Without ids, makes every level from round 0. */
-async function make(ids: number[]): Promise<void> {
+/** The levels named get their next round. `all` makes every level from round 0. */
+async function make(args: string[]): Promise<void> {
+  const isAll = args.length === 1 && args[0] === 'all'
+  const ids = isAll ? MADE : args.map(readId)
   const data = readLevels()
   const pool = readPool()
-  const rounds = new Map(ids.length > 0
-    ? ids.map((id) => [id, pool[id] ? pool[id].round + 1 : 0])
-    : MADE.map((id) => [id, 0]))
+  const rounds = new Map(ids.map((id) => [id, !isAll && pool[id] ? pool[id].round + 1 : 0]))
 
   const found = await findAll(rounds, data.config)
   const merged = mergeFound(pool, found, data.levels.filter(({ id }) => KEPT.includes(id)))
@@ -96,8 +96,12 @@ function report(merged: Pool, found: ReadonlyMap<number, PoolEntry>): void {
 }
 
 function swap(id: number): void {
-  save(readLevels(), swapCandidate(readPool(), id))
-  console.log(`Màn ${id}: đã đổi sang màn dự bị kế tiếp`)
+  const pool = swapCandidate(readPool(), id)
+  save(readLevels(), pool)
+  const { par, winRate, longestRow } = pool[id].candidates[0]
+  console.log(
+    `Màn ${id}: đã đổi. Mức chuẩn ${par}, thắng ${formatShare(winRate)}, hàng đổ dài nhất ${longestRow}`,
+  )
 }
 
 /** Always keeps the pool. Writes the levels only when every slot has one. */
