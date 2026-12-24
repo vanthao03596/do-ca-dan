@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { createSolver } from '../src/rules/solver.ts'
 import type { Level } from '../src/rules/types.ts'
 import { GameSession } from '../src/session/GameSession.ts'
 import type { GameEvent } from '../src/session/GameSession.ts'
@@ -30,25 +31,123 @@ test('plays level 1 to a three-star win', () => {
 
 test('the guided topple costs a topple but no star (M-03)', () => {
   const { session } = play(2, [])
-  expect(session.guideCarId).toBe(4)
+  expect(session.hint?.carId).toBe(4)
   const full = play(2, [4, 3, 9, 7, 0, 5, 8, 1, 2, 6, 4])
-  expect(full.session.guideCarId).toBeNull()
+  expect(full.session.hint).toBeNull()
   expect(full.session.state.topplesLeft).toBe(2)
   expect(last(full.events)).toMatchObject({ type: 'win', topples: 1, stars: 3 })
 })
 
+const HOLD_THEN_TOPPLE: Level['guide'] = [
+  { say: 'hold', car: { row: 0, col: 0 } }, { say: 'topple', car: { row: 0, col: 0 } },
+]
+
+test.each([
+  ['hold', [], HOLD_THEN_TOPPLE, 3],
+  ['topple', [0], HOLD_THEN_TOPPLE, 3],
+  [undefined, [], undefined, 2],
+])('a topple while the guide says %s', (say, previews, guide, stars) => {
+  const { session } = start({ id: 9, par: 0, queue: 'BA', map: ['A> B^ .'], guide })
+  previews.forEach((id) => session.preview(id))
+  expect(session.hint?.say).toBe(say)
+  for (const id of [0, 1, 0]) session.tap(id)
+  expect(session.stars).toBe(stars)
+})
+
 test('the same car toppling after the hand is gone does cost a star', () => {
-  const level: Level = { id: 9, par: 0, queue: 'ABCD', map: ['A> B^ .', 'C> D^ .'], guide: { row: 1, col: 0 } }
+  const level: Level = {
+    id: 9, par: 0, queue: 'ABCD', map: ['A> B^ .', 'C> D^ .'], guide: [{ say: 'topple', car: { row: 1, col: 0 } }],
+  }
   const { session, events } = start(level)
-  expect(session.guideCarId).toBe(2)
+  expect(session.hint).toEqual({ say: 'topple', carId: 2 })
   session.tap(0)
-  expect(session.guideCarId).toBeNull()
+  expect(session.hint).toBeNull()
   for (const id of [2, 1, 0, 3, 2]) session.tap(id)
   expect(last(events)).toMatchObject({ type: 'win', topples: 2, stars: 1 })
 })
 
-test.each([1, 3, 4, 5])('level %i shows no hand (M-04)', (id) => {
-  expect(play(id, []).session.guideCarId).toBeNull()
+test('level 1 teaches tapping, matching and the waiting slots', () => {
+  const { session } = play(1, [4])
+  expect(session.hint).toEqual({ say: 'tap', carId: 0 })
+  session.tap(0)
+  expect(session.hint).toEqual({ say: 'match', carId: null })
+  session.tap(1)
+  expect(session.hint).toEqual({ say: 'slots', carId: null })
+  session.tap(2)
+  expect(session.hint).toBeNull()
+})
+
+test('another car than the one the hand points at also ends the first step of level 1', () => {
+  const { session } = play(1, [7])
+  expect(session.hint).toEqual({ say: 'match', carId: null })
+  session.tap(0)
+  expect(session.hint).toEqual({ say: 'slots', carId: null })
+})
+
+test('level 2 teaches holding, then toppling', () => {
+  const { session } = play(2, [0])
+  expect(session.hint).toEqual({ say: 'hold', carId: 4 })
+  session.preview(4)
+  expect(session.hint).toEqual({ say: 'topple', carId: 4 })
+  session.tap(4)
+  expect(session.hint).toBeNull()
+})
+
+test('previewing any car of level 2 ends the lesson on holding, even one that is stuck', () => {
+  const { session } = play(2, [])
+  expect(session.preview(3)).toMatchObject({ kind: 'shake' })
+  expect(session.hint).toEqual({ say: 'topple', carId: 4 })
+})
+
+test('a topple by another car ends the lesson of level 2', () => {
+  // No other car can topple the row in front of car 4, but car 1 out of that row topples cars 7 and 8.
+  const { session, results } = play(2, [1])
+  expect(results[0]?.outcome).toMatchObject({ kind: 'topple', toppled: [7, 8] })
+  expect(session.hint).toBeNull()
+})
+
+test.each(['hold', 'topple'] as const)('the hint to %s goes away once nothing is left to topple', (say) => {
+  const level: Level = { id: 9, par: 0, queue: 'BA', map: ['A> B^ .'], guide: [{ say, car: { row: 0, col: 0 } }] }
+  const { session } = start(level)
+  expect(session.hint).toEqual({ say, carId: 0 })
+  session.tap(1)
+  expect(session.status.kind).toBe('playing')
+  expect(session.hint).toBeNull()
+})
+
+test('the hint to tap is there only while the car can leave, wherever it stands by then', () => {
+  // Car 1 cannot pass the obstacle until car 0 has pushed it aside.
+  const level: Level = {
+    id: 9, par: 1, queue: 'BA', map: ['. # .', 'A> B^ .'], guide: [{ say: 'tap', car: { row: 1, col: 1 } }],
+  }
+  const { session } = start(level)
+  expect(session.hint).toBeNull()
+  session.tap(0)
+  expect(session.hint).toEqual({ say: 'tap', carId: 1 })
+})
+
+test('there is no hint once the game is won', () => {
+  const { session } = start({ id: 9, par: 0, queue: 'A', map: ['A> .'], guide: [{ say: 'match' }, { say: 'slots' }] })
+  session.tap(0)
+  expect(session.status.kind).toBe('won')
+  expect(session.hint).toBeNull()
+})
+
+test.each(game.levels.filter((l) => l.guide).map((l) => l.id))('following every hand of level %i keeps it winnable', (id) => {
+  const { session } = play(id, [])
+  const solver = createSolver()
+  let followed = 0
+  for (let hint = session.hint; hint && hint.carId !== null; hint = session.hint) {
+    if (hint.say === 'hold') session.preview(hint.carId)
+    else session.tap(hint.carId)
+    followed++
+    expect(solver.isWinnable(session.state)).toBe(true)
+  }
+  expect(followed).toBeGreaterThan(0)
+})
+
+test.each([3, 4, 5])('level %i has no guide (M-04)', (id) => {
+  expect(play(id, []).session.hint).toBeNull()
 })
 
 test('names the move that lost the game (T-05)', () => {
@@ -200,15 +299,45 @@ test('can go back again after losing again', () => {
 
 test('the hand comes back when the guided topple is undone', () => {
   // Toppled, car 1 faces the obstacle and nothing can move any more.
-  const level: Level = { id: 9, par: 0, queue: 'BA', map: ['. . #', 'A> B^ .'], guide: { row: 1, col: 0 } }
+  const level: Level = {
+    id: 9, par: 0, queue: 'BA', map: ['. . #', 'A> B^ .'], guide: [{ say: 'topple', car: { row: 1, col: 0 } }],
+  }
   const { session, events } = start(level)
   session.tap(0)
-  expect(session.guideCarId).toBeNull()
+  expect(session.hint).toBeNull()
   expect(session.status).toEqual({ kind: 'lost', reason: 'stuck' })
   expect(session.rewind()).toBe(true)
-  expect(session.guideCarId).toBe(0)
+  expect(session.hint?.carId).toBe(0)
   for (const id of [1, 0]) session.tap(id)
   expect(last(events)).toMatchObject({ type: 'win', topples: 0, stars: 3 })
+})
+
+test.each([
+  ['topple', 'was seen in a preview', [0]],
+  ['hold', 'was never previewed', []],
+])('going back over the topple returns to %s when it %s', (say, _name, previews) => {
+  const car = { row: 1, col: 0 }
+  const { session } = start({
+    id: 9, par: 0, queue: 'BA', map: ['. . #', 'A> B^ .'], guide: [{ say: 'hold', car }, { say: 'topple', car }],
+  })
+  previews.forEach((id) => session.preview(id))
+  session.tap(0)
+  expect(session.status.kind).toBe('lost')
+  expect(session.hint).toBeNull()
+  // The game is over, so this one does not count.
+  expect(session.preview(0)).toBeNull()
+  expect(session.rewind()).toBe(true)
+  expect(session.hint).toEqual({ say, carId: 0 })
+})
+
+test('going back over an exit returns to the step before it', () => {
+  const level: Level = { ...game.levels[1], guide: [{ say: 'match' }, { say: 'match' }, { say: 'slots' }] }
+  const { session, events } = start(level)
+  for (const id of [0, 2, 5]) session.tap(id)
+  expect(last(events)).toMatchObject({ type: 'lose', badMove: { move: 3, kind: 'exit' } })
+  expect(session.hint).toBeNull()
+  expect(session.rewind()).toBe(true)
+  expect(session.hint).toEqual({ say: 'slots', carId: null })
 })
 
 test.each([

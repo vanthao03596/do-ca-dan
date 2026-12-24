@@ -1,6 +1,7 @@
-import type { Car, Cell, Color, Dir, GameState, Level, RulesConfig } from './types.ts'
+import type { Car, Cell, Color, Dir, GameState, GuideStep, HintKey, Level, RulesConfig } from './types.ts'
 
 const CAR_TOKEN = /^[A-D][\^v<>]$/
+const NEEDS_CAR: Record<HintKey, boolean> = { tap: true, match: false, slots: false, hold: true, topple: true }
 
 /** Checks the level file. Throws an Error that names the level at fault. */
 export function parseLevels(data: unknown): { config: RulesConfig; levels: Level[] } {
@@ -49,11 +50,24 @@ function parseLevel(data: unknown, index: number): Level {
   }
 
   if (guide !== undefined) {
-    const target = isRecord(guide) && cars.find((car) => car.row === guide.row && car.col === guide.col)
-    if (!target) fail(id, '"guide" must point at a car')
-    level.guide = { row: target.row, col: target.col }
+    if (!Array.isArray(guide)) fail(id, '"guide" must be a list of steps')
+    level.guide = guide.map((step, index) => parseStep(id, step, index, cars))
   }
   return level
+}
+
+function parseStep(id: number, step: unknown, index: number, cars: readonly Car[]): GuideStep {
+  if (!isRecord(step) || !isHintKey(step.say)) {
+    fail(id, `guide[${index}] needs a "say" that is one of ${Object.keys(NEEDS_CAR).join(', ')}`)
+  }
+  const { say, row, col } = step
+  if (!NEEDS_CAR[say]) {
+    if (row !== undefined || col !== undefined) fail(id, `guide[${index}] says "${say}", which has no car`)
+    return { say }
+  }
+  const target = cars.find((car) => car.row === row && car.col === col)
+  if (!target) fail(id, `guide[${index}] must point at a car`)
+  return { say, car: { row: target.row, col: target.col } }
 }
 
 function readMap({ id, map }: Level): Pick<GameState, 'rows' | 'cols' | 'obstacles' | 'cars'> {
@@ -81,6 +95,10 @@ function fail(id: number, reason: string): never {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isHintKey(value: unknown): value is HintKey {
+  return typeof value === 'string' && Object.hasOwn(NEEDS_CAR, value)
 }
 
 function isCount(value: unknown): value is number {

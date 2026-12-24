@@ -4,7 +4,8 @@ import { getStatus, starsFor } from '../rules/status.ts'
 import type { GameStatus, LossReason } from '../rules/status.ts'
 import { applyTap } from '../rules/tap.ts'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { Cell, Color, GameState, Level, RulesConfig } from '../rules/types.ts'
+import type { Car, Cell, Color, GameState, HintKey, Level, RulesConfig } from '../rules/types.ts'
+import { currentStep } from './guide.ts'
 
 /** `move` counts from 1 and leaves out shakes. Rows and columns in events count from 1. */
 export interface BadMove extends Cell { move: number; kind: 'exit' | 'topple' }
@@ -37,10 +38,13 @@ export interface TapResult {
   convoyAt: number | null
 }
 
+/** What the guide says now. `carId` is the car the hand points at, null when the words are not about one car. */
+export interface Hint { say: HintKey; carId: number | null }
+
 type EventDetails<E = GameEvent> = E extends GameEvent ? Omit<E, 'level' | 'attempt'> : never
 
 /** Everything a move changes, as it was at the tap. */
-interface Snapshot { state: GameState; moves: number; topples: number; guidedTopples: number }
+interface Snapshot { state: GameState; moves: number; exits: number; topples: number; guidedTopples: number }
 
 const CONVOY_SIZE = 3
 const RESTART_WHEN = { playing: 'midgame', lost: 'after_loss', won: 'after_win' } as const
@@ -52,13 +56,17 @@ export class GameSession {
   private readonly deps: SessionDeps
   private readonly solver = createSolver()
   private readonly startedAt: number
-  private readonly guidedCar: number | null
+  /** The cars where they start: the steps of the guide find theirs by that. */
+  private readonly startCars: readonly Car[]
 
   private current: GameState
   private currentStatus: GameStatus
   private moves = 0
+  private exits = 0
   private topples = 0
   private guidedTopples = 0
+  /** Going back does not undo these: the player has seen them. */
+  private previews = 0
   /** The latest departures in a row of one colour, over all taps, that are not yet part of a convoy. */
   private streak: { color: Color; count: number } | null = null
 
@@ -74,9 +82,7 @@ export class GameSession {
     this.deps = deps
     this.current = createState(level, config)
     this.currentStatus = getStatus(this.current)
-    this.guidedCar = this.current.cars.find(
-      (car) => car.row === level.guide?.row && car.col === level.guide.col,
-    )?.id ?? null
+    this.startCars = this.current.cars
     this.startedAt = deps.now()
     deps.defer(() => this.emit({ type: 'level_start' }))
   }
@@ -91,10 +97,17 @@ export class GameSession {
     return starsFor(this.topples - this.guidedTopples, this.level.par)
   }
 
-  /** The car the hand points at, or null when there is no hand. */
-  get guideCarId(): number | null {
-    if (this.guidedCar === null || this.topples > 0) return null
-    return this.peek(this.guidedCar)?.kind === 'topple' ? this.guidedCar : null
+  /** Null when there is nothing left to teach, or when the car of the step can no longer show it. */
+  get hint(): Hint | null {
+    if (this.currentStatus.kind !== 'playing') return null
+    const { exits, topples, previews } = this
+    const step = currentStep(this.level.guide ?? [], { exits, topples, previews })
+    if (!step) return null
+    const { say, car: start } = step
+    if (!start) return { say, carId: null }
+    const car = this.startCars.find(({ row, col }) => row === start.row && col === start.col)
+    if (!car || this.peek(car.id)?.kind !== (say === 'tap' ? 'exit' : 'topple')) return null
+    return { say, carId: car.id }
   }
 
   /** Whether the attempt is lost and the move to blame is known. */
@@ -111,6 +124,7 @@ export class GameSession {
     const car = this.current.cars.find((c) => c.id === carId)
     const outcome = this.peek(carId)
     if (!car || !outcome) return null
+    this.previews++
     this.deps.defer(() => this.emit({ type: 'preview', row: car.row + 1, col: car.col + 1, result: outcome.kind }))
     return outcome
   }
@@ -124,9 +138,11 @@ export class GameSession {
     if (!car || !result) return null
 
     const { state: after, outcome } = result
-    const wasGuided = this.guideCarId === carId
-    const snapshot = { state: before, moves: this.moves, topples: this.topples, guidedTopples: this.guidedTopples }
+    const wasGuided = this.hint?.carId === carId
+    const { moves, exits, topples, guidedTopples } = this
+    const snapshot = { state: before, moves, exits, topples, guidedTopples }
     if (outcome.kind !== 'shake') this.moves++
+    if (outcome.kind === 'exit') this.exits++
     if (outcome.kind === 'topple') {
       this.topples++
       if (wasGuided) this.guidedTopples++
@@ -150,6 +166,7 @@ export class GameSession {
     this.current = before.state
     this.currentStatus = getStatus(before.state)
     this.moves = before.moves
+    this.exits = before.exits
     this.topples = before.topples
     this.guidedTopples = before.guidedTopples
     this.streak = null

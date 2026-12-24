@@ -1,14 +1,16 @@
 {
   "config": { "slots": 3, "pickable": 2, "maxTopples": 3 },
   "levels": [
-    { "id": 1, "par": 0, "queue": "BABAABAB", "map": [
+    { "id": 1, "par": 0, "queue": "BABAABAB",
+      "guide": [{ "say": "tap", "row": 0, "col": 5 }, { "say": "match" }, { "say": "slots" }], "map": [
       ". . . . . B>",
       ". B^ A^ A^ . .",
       ". . . B^ . .",
       ". . B< . . .",
       ". . A< . . .",
       ". . A< . . ." ] },
-    { "id": 2, "par": 1, "queue": "BCBAACAABB", "guide": { "row": 1, "col": 5 }, "map": [
+    { "id": 2, "par": 1, "queue": "BCBAACAABB",
+      "guide": [{ "say": "hold", "row": 1, "col": 5 }, { "say": "topple", "row": 1, "col": 5 }], "map": [
       ". . . . . .",
       "A< . Av Av Bv B<",
       "A< . . . . B<",

@@ -269,7 +269,7 @@ export class Game extends Phaser.Scene {
    */
   private onSettled(): void {
     this.isAnimating = false
-    this.board.showHand(this.session.guideCarId)
+    this.board.showHand(this.session.hint?.carId ?? null)
     this.showResult()
   }
 

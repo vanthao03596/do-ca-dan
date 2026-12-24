@@ -11,7 +11,14 @@ test('ships the five trial levels first', () => {
   expect(game.config).toEqual({ slots: 3, pickable: 2, maxTopples: 3 })
   expect(game.levels.slice(0, 5).map((l) => l.id)).toEqual([1, 2, 3, 4, 5])
   expect(game.levels.slice(0, 5).map((l) => createState(l, game.config).cars.length)).toEqual([8, 10, 12, 14, 16])
-  expect(game.levels[1].guide).toEqual({ row: 1, col: 5 })
+})
+
+test('only the first two levels have a guide (M-04)', () => {
+  expect(game.levels.map((l) => l.guide)).toEqual([
+    [{ say: 'tap', car: { row: 0, col: 5 } }, { say: 'match' }, { say: 'slots' }],
+    [{ say: 'hold', car: { row: 1, col: 5 } }, { say: 'topple', car: { row: 1, col: 5 } }],
+    ...game.levels.slice(2).map(() => undefined),
+  ])
 })
 
 test('creates the starting state', () => {
@@ -33,7 +40,6 @@ test.each([
   ['unknown token', { map: ['A> x', '# Bv'] }],
   ['unknown colour', { map: ['E> .', '# Bv'] }],
   ['cars and customers do not match (L-06)', { queue: 'AA' }],
-  ['guide points at an empty cell', { guide: { row: 0, col: 1 } }],
 ])('rejects %s and names the level', (_name, patch) => {
   const data = valid()
   Object.assign(data.levels[0], patch)
@@ -49,6 +55,26 @@ test.each([
   const data = valid()
   Object.assign(data.levels[0], patch)
   expect(() => parseLevels(data)).toThrow(/^Level 7: /)
+})
+
+test.each([
+  ['that is not a list', { say: 'tap', row: 0, col: 0 }],
+  ['with a step that is not an object', ['tap']],
+  ['with a step that says nothing', [{ row: 0, col: 0 }]],
+  ['with an unknown step', [{ say: 'wave' }]],
+  ['with a step named like a built-in property', [{ say: 'toString' }]],
+  ['with a tap without a car', [{ say: 'tap' }]],
+  ['with a hold without a car', [{ say: 'match' }, { say: 'hold', row: 0 }]],
+  ['with a topple without a car', [{ say: 'topple' }]],
+  ['with a tap on an empty cell', [{ say: 'tap', row: 0, col: 1 }]],
+  ['with a hold on an obstacle', [{ say: 'hold', row: 1, col: 0 }]],
+  ['with a topple outside the yard', [{ say: 'topple', row: 5, col: 5 }]],
+  ['with a match that has a car', [{ say: 'match', row: 0, col: 0 }]],
+  ['with a slots step that has a column', [{ say: 'slots', col: 0 }]],
+])('rejects a guide %s and names the level', (_name, guide) => {
+  const data = valid()
+  Object.assign(data.levels[0], { guide })
+  expect(() => parseLevels(data)).toThrow(/^Level 7: "?guide/)
 })
 
 test.each([
