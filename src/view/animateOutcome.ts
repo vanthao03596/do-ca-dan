@@ -1,19 +1,27 @@
 import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { GameState } from '../rules/types.ts'
+import type { Dir, GameState } from '../rules/types.ts'
 import type { TapResult } from '../session/GameSession.ts'
-import { BIKE_LENGTH } from './BikeView.ts'
+import { touchDistance } from './BikeView.ts'
+import type { BikeView } from './BikeView.ts'
 import { forward } from './BoardView.ts'
 import type { BoardView } from './BoardView.ts'
 import type { Feedback } from './Feedback.ts'
 import type { HudView } from './HudView.ts'
 import { slotCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
+import { FALL_MS, RAM_MS, STAND_MS, toppleTimeline } from './timeline.ts'
 
 const DRIVE_MS = 220
 const DEPART_MS = 180
-const RAM_MS = 100
-const TOPPLE_MS = 150
+const BOUNCE_BACK_MS = 150
+/** A bike jumps this far when it lands, once up and down. */
+const LANDING_HOP = 2
+const LANDING_HOP_MS = 80
+/** Each bike of a row sounds one semitone higher than the one before it, in cents. */
+const FALL_DETUNE = 100
+const MAX_FALL_DETUNE = 1200
+const FALL_VIBRATION_MS = 25
 const SHAKE_MS = 180
 const SHAKES = 3
 const SHAKE_DISTANCE = 3
@@ -53,11 +61,12 @@ export function animateOutcome(
   const finish = () => {
     board.render(after, layout)
     hud.render(after, layout)
-    // After the last render, which would stop the flash.
+    // After the last render, which would stop the flash and remove the guard.
     if (outcome.kind === 'shake') {
       if (outcome.reason === 'blocked') board.flashBlocker(outcome.blocker)
       else hud.flashTopples()
     }
+    if (outcome.kind === 'topple') board.showReaction(before.cars.find((c) => c.id === outcome.toppled[0])!)
     onDone()
   }
   const stage: Stage = { ...views, before, finish }
@@ -107,24 +116,51 @@ function playExit(stage: Stage, { carId, path, slot, departures }: Outcome<'exit
 }
 
 function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): void {
-  const { scene, board, layout, finish } = stage
+  const { scene, board, layout } = stage
   const { car, view } = findCar(stage, carId)
   const home = { x: view.x, y: view.y }
-  const contact = forward(car.dir, (path.length + 1) * layout.cell - BIKE_LENGTH)
-  const step = forward(car.dir, layout.cell)
+  const contact = forward(car.dir, (path.length + 1) * layout.cell - touchDistance(car.dir))
 
   // Like the car in `playExit`: `carAt` gives a tap to the lower car, here the one it hits.
   view.setToTop()
   scene.tweens.add({
     targets: view, x: home.x + contact.x, y: home.y + contact.y, duration: RAM_MS, ease: 'Quad.easeIn',
     onComplete: () => {
-      scene.tweens.add({ targets: view, ...home, duration: TOPPLE_MS, ease: 'Quad.easeOut' })
-      scene.tweens.add({
-        targets: toppled.map((id) => board.car(id)), x: `+=${step.x}`, y: `+=${step.y}`,
-        duration: TOPPLE_MS, ease: 'Quad.easeOut', onComplete: finish,
-      })
+      scene.tweens.add({ targets: view, ...home, duration: BOUNCE_BACK_MS, ease: 'Quad.easeOut' })
+      // The last bike stands up long after the ramming one is home.
+      toppleRow(stage, toppled.map((id) => board.car(id)!), car.dir)
     },
   })
+}
+
+/** Knocks the bikes over one after another. Each lands one cell further and stands up again there. */
+function toppleRow({ scene, feedback, layout, finish }: Stage, row: BikeView[], push: Dir): void {
+  const step = forward(push, layout.cell)
+  const { fallAt, standAt } = toppleTimeline(row.length)
+  for (const [index, bike] of row.entries()) {
+    const landing = { x: Math.round(bike.x + step.x), y: Math.round(bike.y + step.y) }
+    bike.push = push
+    scene.tweens.chain({
+      targets: bike,
+      tweens: [
+        {
+          // Slow at first, so that it reaches the next bike about when that one starts to fall.
+          x: { value: landing.x, ease: 'Quad.easeIn' }, y: { value: landing.y, ease: 'Quad.easeIn' },
+          lean: 2, delay: fallAt[index], duration: FALL_MS, ease: 'Linear',
+          onStart: () => {
+            feedback.play('fall', Math.min(index * FALL_DETUNE, MAX_FALL_DETUNE))
+            feedback.vibrate(FALL_VIBRATION_MS)
+          },
+        },
+        { y: landing.y - LANDING_HOP, duration: LANDING_HOP_MS / 2, ease: 'Quad.easeOut', yoyo: true },
+        {
+          lean: 0, delay: standAt[index] - fallAt[index] - FALL_MS - LANDING_HOP_MS, duration: STAND_MS, ease: 'Linear',
+          onStart: () => feedback.play('stand'),
+        },
+      ],
+      onComplete: index === row.length - 1 ? finish : undefined,
+    })
+  }
 }
 
 function playShake(stage: Stage, { carId }: Outcome<'shake'>): void {

@@ -3,7 +3,7 @@ import type { TapOutcome } from '../rules/tap.ts'
 import type { Cell, Dir, GameState } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
 import { blink, COLORS } from './draw.ts'
-import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame } from './frames.ts'
+import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
 import { cellCenter, edgeBar, trailSquares } from './layout.ts'
 import type { Layout } from './layout.ts'
 
@@ -14,6 +14,11 @@ const SPECKLES = [[7, 9], [33, 30], [20, 41]]
 /** The column of the fingertip in the picture of the hand. */
 const FINGERTIP_X = 8
 const HAND_BOB = 4
+/** From the centre of a cell down to where the wheels of a bike touch the ground. */
+const GROUND_Y = 19
+const REACTION_HOP = 2
+const REACTION_HOPS = 3
+const REACTION_MS = 900
 const FLASHES = 3
 const FLASH_MS = 100
 
@@ -26,6 +31,8 @@ export class BoardView {
   private readonly pressed = new Set<number>()
   private preview: Phaser.GameObjects.Container | null = null
   private hand: Phaser.GameObjects.Image | null = null
+  private guard: Phaser.GameObjects.Image | null = null
+  private lastReaction = ''
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
@@ -39,6 +46,7 @@ export class BoardView {
     this.cars.clear()
     this.preview = null
     this.hand = null
+    this.guard = null
     this.layout = layout
 
     this.root.add(this.createGround(state, layout))
@@ -157,8 +165,31 @@ export class BoardView {
     this.hand = this.scene.add.image(car.x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
     this.hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : this.hand.height)
     this.root.add(this.hand)
+    if (this.guard) this.root.bringToTop(this.guard)
     this.scene.tweens.add({
       targets: this.hand, y: y + side * HAND_BOB, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
+    })
+  }
+
+  /**
+   * The parking guard despairs in an empty cell for a moment, never twice in a row in the same way.
+   * Call it after `render`; the next one removes him. Touches pass through him.
+   */
+  showReaction(cell: Cell): void {
+    const frame = Phaser.Utils.Array.GetRandom(REACTION_FRAMES.filter((name) => name !== this.lastReaction))
+    this.lastReaction = frame
+    const { x, y } = cellCenter(this.layout, cell)
+    const feet = y + GROUND_Y
+    const guard = this.scene.add.image(x, feet, 'sprites', frame).setOrigin(0.5, 1)
+    this.guard = guard
+    this.root.add(guard)
+    this.scene.tweens.add({
+      targets: guard, y: feet - REACTION_HOP, duration: REACTION_MS / REACTION_HOPS / 2, ease: 'Quad.easeOut',
+      yoyo: true, repeat: REACTION_HOPS - 1,
+      onComplete: () => {
+        guard.destroy()
+        this.guard = null
+      },
     })
   }
 

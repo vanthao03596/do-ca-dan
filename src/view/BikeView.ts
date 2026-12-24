@@ -3,7 +3,7 @@ import type { Color, Dir } from '../rules/types.ts'
 import { bikeFrame, customerFrame, MARK_FRAME } from './frames.ts'
 import type { BikePose } from './frames.ts'
 
-/** From nose to tail, without the headlight beam. */
+/** From nose to tail seen from the side, without the headlight beam. */
 export const BIKE_LENGTH = 44
 
 const FRAME_SIZE = 64
@@ -11,6 +11,12 @@ const FRAME_SIZE = 64
 const RIDER = { x: 20, y: 3 }
 const PRESSED_DEPTH = 2
 const LEAN_POSES: readonly BikePose[] = ['stand', 'tilt', 'lie']
+
+/** Between the centres of a bike facing `dir` and one that stands across its way, when their bodies touch. */
+export function touchDistance(dir: Dir): number {
+  // Half the length of the first plus half the width, as drawn, of the second.
+  return dir === '<' || dir === '>' ? 22 + 13 : 19 + 18
+}
 
 /** A bike centred on its own position, with its customer once `seat` was called. */
 export class BikeView extends Phaser.GameObjects.Container {
