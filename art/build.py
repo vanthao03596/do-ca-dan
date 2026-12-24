@@ -4,7 +4,9 @@
 Run it from anywhere: python3 art/build.py
 The same input gives the same bytes. It stops with an error when a frame breaks the pixel rules.
 """
+import itertools
 import json
+import math
 import sys
 import unicodedata
 from pathlib import Path
@@ -45,6 +47,8 @@ BIKE_FRAME = 64
 BIKE_INSET = (BIKE_FRAME - BIKE_SIZE) // 2
 # The centre of the white disc on the 48 × 48 bike.
 BADGE_CENTER = {'back': (24, 31), 'front': (24, 26), 'right': (14, 29), 'left': (33, 29)}
+# Colour-blind players tell the colours apart by the badge alone.
+BADGE_MIN_DIFFERENCE = 10
 BEAM_LENGTH = 8
 TILT_DEGREES = 40
 # The bike tips over a point a quarter of its height above the ground.
@@ -121,6 +125,14 @@ def check_frame(name, image):
             sys.exit(f'{name}: colour #{r:02x}{g:02x}{b:02x} is not in palette.json')
 
 
+def check_badges(badges):
+    for (a, first), (b, second) in itertools.combinations(badges.items(), 2):
+        spots = itertools.product(range(first.width), range(first.height))
+        different = sum(first.getpixel(spot) != second.getpixel(spot) for spot in spots)
+        if different < BADGE_MIN_DIFFERENCE:
+            sys.exit(f'badge-{a} and badge-{b} differ by {different} pixels, at least {BADGE_MIN_DIFFERENCE} are needed')
+
+
 def read_drawing(name):
     rows = (ART / 'pixels' / f'{name}.txt').read_text().split()
     if len({len(row) for row in rows}) != 1:
@@ -140,6 +152,7 @@ def read_drawing(name):
 
 def bike_frames():
     badges = {color: read_drawing(f'badge-{color}') for color in BIKE_COLORS}
+    check_badges(badges)
     blue = {
         view: snap_to_palette(Image.open(ART / 'xe' / f'{file}.png').convert('RGBA'), BIKE_GROUPS)
         for view, file in BIKE_FILES.items()
@@ -148,36 +161,47 @@ def bike_frames():
     for color in BIKE_COLORS:
         for view in BIKE_FILES:
             bike = swap_ramp(blue[view], 'A', color)
-            badge = badges[color]
-            x, y = BADGE_CENTER[view]
-            bike.alpha_composite(badge, (x - badge.width // 2, y - badge.height // 2))
-            frames.update(bike_poses(f'bike-{color}-{view}', bike, view))
+            frames.update(bike_poses(f'bike-{color}-{view}', bike, view, badges[color]))
     return frames
 
 
-def bike_poses(name, bike, view):
+def bike_poses(name, bike, view, badge):
+    """Every pose of one bike. The badge goes on last, so it is always solid and upright."""
     # Twice the frame size, so that a pose too big for its frame is caught and not cut.
     canvas = Image.new('RGBA', (BIKE_FRAME * 2, BIKE_FRAME * 2))
     edge = BIKE_FRAME // 2
     box = (edge, edge, edge + BIKE_FRAME, edge + BIKE_FRAME)
     origin = edge + BIKE_INSET
     canvas.paste(bike, (origin, origin))
+    disc = (origin + BADGE_CENTER[view][0], origin + BADGE_CENTER[view][1])
+
+    def frame(suffix, image, center):
+        image = image.copy()
+        image.alpha_composite(badge, (center[0] - badge.width // 2, center[1] - badge.height // 2))
+        return name + suffix, crop_to_frame(image, box, name + suffix)
 
     lit = canvas.copy()
     draw_beam(lit, view, origin)
-    stand = crop_to_frame(lit, box, name)
-    yield name, stand
-    yield f'{name}-ghost', checkered(stand)
+    yield frame('', lit, disc)
+    yield frame('-ghost', checkered(lit), disc)
 
     if view in ('left', 'right'):
-        yield f'{name}-lie', crop_to_frame(ImageOps.flip(canvas), box, f'{name}-lie')
+        yield frame('-lie', ImageOps.flip(canvas), (disc[0], canvas.height - 1 - disc[1]))
         return
     pivot = (origin + TILT_PIVOT[0], origin + TILT_PIVOT[1])
+    middle = (canvas.width // 2, canvas.height // 2)
     big = enlarge(canvas)
     for side, sign in (('left', 1), ('right', -1)):
-        tilted = rotate_enlarged(big, sign * TILT_DEGREES, pivot)
-        yield f'{name}-tilt-{side}', crop_to_frame(tilted, box, f'{name}-tilt-{side}')
-        yield f'{name}-lie-{side}', crop_to_frame(canvas.rotate(sign * 90), box, f'{name}-lie-{side}')
+        tilt, lie = sign * TILT_DEGREES, sign * 90
+        yield frame(f'-tilt-{side}', rotate_enlarged(big, tilt, pivot), turn_pixel(disc, tilt, pivot))
+        yield frame(f'-lie-{side}', canvas.rotate(lie), turn_pixel(disc, lie, middle))
+
+
+def turn_pixel(pixel, degrees, pivot):
+    """Where a pixel lands when Image.rotate turns the picture by this angle."""
+    dx, dy = pixel[0] + 0.5 - pivot[0], pixel[1] + 0.5 - pivot[1]
+    cos, sin = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return math.floor(pivot[0] + dx * cos + dy * sin), math.floor(pivot[1] - dx * sin + dy * cos)
 
 
 def draw_beam(image, view, origin):
