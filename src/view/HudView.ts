@@ -7,6 +7,7 @@ import type { IconName } from './frames.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { TEXT } from './messages.ts'
+import { MIN_TOUCH_PIXELS } from './pixelScale.ts'
 
 export interface HudHandlers {
   /** `downTime` is when the finger went down. */
@@ -15,9 +16,10 @@ export interface HudHandlers {
   onExportLog: (() => void) | null
 }
 
-/** At least 44 high; a touch area must not be smaller. */
 const BUTTON = { width: 86, height: 44, gap: 8 }
 const PRESSED_DEPTH = 2
+/** From the middle of a button's face to that of its touch area, which so fills the bar and stays off the yard. */
+const TOUCH_OFFSET = -1
 const BAR_MARGIN = 10
 /** The dark line along the top of the bar, which `Backdrop` draws. */
 const BAR_EDGE = 2
@@ -156,7 +158,8 @@ export class HudView {
 }
 
 /**
- * A button centred on its own position; the whole face takes the touch. `onTap` gets the time the finger went down.
+ * A button whose face is centred on its own position. `onTap` gets the time the finger went down.
+ * The touch area covers the face and is at least `MIN_TOUCH_PIXELS` wide and high, so leave room around a smaller face.
  * One that is not the main button of its row gets a calmer face.
  */
 export function createButton(
@@ -169,7 +172,9 @@ export function createButton(
     ? addText(scene, 0, -1, face, { color: COLORS.line }).setOrigin(0.5)
     : scene.add.image(0, -1, 'sprites', iconFrame(face.icon))
   const labelY = label.y
-  const touch = scene.add.zone(0, 0, width, height).setInteractive()
+  const touch = scene.add.zone(
+    0, TOUCH_OFFSET, Math.max(width, MIN_TOUCH_PIXELS), Math.max(height, MIN_TOUCH_PIXELS),
+  ).setInteractive()
 
   /** The top sinks and the bottom stays, so a pressed button never leaves its place. */
   const draw = (isPressed: boolean) => {
@@ -186,14 +191,21 @@ export function createButton(
   const downTimes = new Map<number, number>()
   /** The pointers that hold it down now. Only for the look. */
   const holding = new Set<number>()
+  const hold = (id: number) => {
+    holding.add(id)
+    draw(true)
+  }
   const release = ({ id }: Phaser.Input.Pointer) => {
     holding.delete(id)
     draw(holding.size > 0)
   }
   touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, ({ id, downTime }: Phaser.Input.Pointer) => {
     downTimes.set(id, downTime)
-    holding.add(id)
-    draw(true)
+    hold(id)
+  })
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, ({ id, downTime, isDown }: Phaser.Input.Pointer) => {
+    // Back on the button it went down on: letting go is a tap again.
+    if (isDown && downTimes.get(id) === downTime) hold(id)
   })
   touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, release)
   touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {

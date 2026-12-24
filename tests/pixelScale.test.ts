@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { MIN_HEIGHT, MIN_WIDTH, pixelScale } from '../src/view/pixelScale.ts'
+import {
+  MIN_HEIGHT, MIN_TOUCH_PIXELS, MIN_TOUCH_POINTS, MIN_WIDTH, pixelScale,
+} from '../src/view/pixelScale.ts'
 
 test.each([
   [360, 560, 2, 360, 560, 1], [360, 560, 3, 360, 560, 1], [375, 553, 2, 375, 553, 1],
@@ -21,6 +23,19 @@ test('shrinks to fit a screen lower than the smallest layout', () => {
 // 1080 screen pixels are 411.43 points, which browsers may report as 411.
 test.each([411, 1080 / 2.625])('a 1080-pixel phone that reports %f points keeps even pixels', (w) => {
   expect(pixelScale(w, 785, 2.625)).toEqual({ width: 360, height: 687, zoom: expect.closeTo(3 / 2.625) })
+})
+
+test('the smallest touch area is at least 44 points at every zoom (G-02)', () => {
+  const points: number[] = []
+  for (let dpr = 1; dpr <= 4; dpr += 0.05) {
+    for (let w = MIN_WIDTH; w <= 1000; w += 5) {
+      for (let h = MIN_HEIGHT; h <= 1000; h += 20) points.push(MIN_TOUCH_PIXELS * pixelScale(w, h, dpr).zoom)
+    }
+  }
+  const smallest = points.reduce((a, b) => Math.min(a, b))
+  expect(smallest).toBeGreaterThanOrEqual(MIN_TOUCH_POINTS)
+  // The bound is reached, so a smaller area would be too small on some phone.
+  expect(smallest).toBeLessThan(MIN_TOUCH_POINTS + 0.5)
 })
 
 test('always covers the window and holds the smallest layout', () => {

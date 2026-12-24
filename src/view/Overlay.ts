@@ -11,7 +11,6 @@ const PADDING = 10
 const EDGE = 3
 const LINE_HEIGHT = 18
 const STAR = { size: 24, gap: 4, count: 3 }
-/** At least 44 high; a touch area must not be smaller. */
 const BUTTON = { height: 44, maxWidth: 160, gap: 8 }
 /** Space above the title, the detail and the buttons, and below the buttons: as much as the area allows. */
 const SPACE = { count: 4, min: 2, max: 8 }

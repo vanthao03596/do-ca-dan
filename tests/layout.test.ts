@@ -3,6 +3,7 @@ import { createState } from '../src/rules/level.ts'
 import {
   cellCenter, computeLayout, customerSpot, edgeBar, SLOT_SIZE, slotCenter, trailSquares,
 } from '../src/view/layout.ts'
+import { MIN_TOUCH_PIXELS } from '../src/view/pixelScale.ts'
 import { game } from './helpers.ts'
 
 /** Half the width and the height of a customer's picture. */
@@ -24,6 +25,8 @@ test.each(game.levels.map((level) => [level.id, level] as const))(
 test('stacks the four areas without overlap and centres the board', () => {
   const l = computeLayout(995, 560, 7, 7)
   expect([l.queue, l.slots, l.bar].map(({ y, height }) => [y, height])).toEqual([[0, 56], [56, 56], [512, 48]])
+  // The bar holds the touch area of a button.
+  expect(l.bar.height).toBeGreaterThanOrEqual(MIN_TOUCH_PIXELS)
   expect(l.board.y).toBeGreaterThanOrEqual(l.slots.y + l.slots.height)
   expect(l.board.y + l.board.height).toBeLessThanOrEqual(l.bar.y)
   expect(Math.abs(l.board.x + l.board.width / 2 - 497.5)).toBeLessThanOrEqual(0.5)

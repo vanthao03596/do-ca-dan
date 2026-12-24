@@ -6,7 +6,18 @@ const sources = import.meta.glob<string>(
 const files = Object.entries(sources)
 
 /** Anything that would scale, turn, fade or smooth a picture, or draw a shape that is not a rectangle. */
-const BANNED = /\.setScale\(|\bscale:|\.setRotation\(|\.setAngle\(|\b(rotation|angle|alpha):|\.setAlpha\(|\.add\.text\(|fill(Circle|RoundedRect|Triangle|Points)|stroke\w+\(|lineStyle|lineBetween|setRounded|enableFilters|fillStyle\([^)]*,/
+const BANNED = /\.setScale\(|\bscale:|\.setRotation\(|\.setAngle\(|\b(rotation|angle|alpha|scaleX|scaleY):|\.(alpha|scale|scaleX|scaleY|angle|rotation|displayWidth|displayHeight)\s*[-+*/]?=(?!=)|\.setDisplaySize\(|\.setAlpha\(|\.add\.text\(|fill(Circle|RoundedRect|Triangle|Points)|stroke\w+\(|lineStyle|lineBetween|setRounded|enableFilters|fillStyle\([^)]*,/
+
+test.each([
+  'a.setDisplaySize(10, 10)', 'targets: a, scaleX: 2', 'targets: a, scaleY: 2', 'a.alpha = 0.5', 'a.scale = 2',
+  'a.angle += 5', 'a.rotation = 1', 'a.displayWidth = 9',
+])('bans %s', (line) => {
+  expect(BANNED.test(line)).toBe(true)
+})
+
+test.each(['a.setFlipY(true)', 'if (a.alpha === 1) return', 'const { width } = this.scale'])('allows %s', (line) => {
+  expect(BANNED.test(line)).toBe(false)
+})
 
 test('reads the sources', () => {
   expect(files.map(([name]) => name)).toEqual(expect.arrayContaining(['../src/scenes/Game.ts', '../src/view/HudView.ts']))
