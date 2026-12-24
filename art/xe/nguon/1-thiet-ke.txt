@@ -1,0 +1,13 @@
+Create exactly ONE square image (1024x1024).
+
+One image is attached. It is a STYLE reference only: a row of small pixel-art game sprites, enlarged. Take from it only the manner: the size of the pixels relative to a figure, the thick dark warm outline, the few flat tones per colour, the cute compact proportions, the camera (seen from the side and very slightly from above). Do NOT copy any vehicle, rider or colour scheme from it. The subject below is a different, original design.
+
+Draw ONE parked motor scooter with NO rider and nobody near it, in a strict side view, clearly FACING RIGHT: the front wheel, headlight and handlebar are toward the RIGHT edge of the image, the seat's tail and the rear light toward the LEFT edge.
+
+The design: a very chubby, toy-like step-through scooter, plump like a bean, almost as tall as it is long. One bright cobalt blue covers most of the figure: a big round swollen rear body that hides the upper half of the rear wheel, a thick low floor, a wide fat rounded front leg shield, a plump front mudguard. On the middle of the rear body is one plain round cream-white disc, completely blank, about a quarter of the body's length across. A short fat dark brown seat. One oversized round warm yellow headlight in a blue housing at the top front, pointing right. A short dark grey handlebar with a dark grip and one small round mirror. A small red rear light at the far left. Two small fat dark wheels with a light grey hub. No basket, no box, no brand, no badge, no number plate.
+
+Draw it ONCE, large and centred: the whole scooter fills about three quarters of the picture's width, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole scooter is only about 40 blocks long. Each colour has two or three flat tones, light from above. No dithering, no gradients.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in the open gap above the floor between seat and leg shield, and there is no magenta or pink on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no light beam, no text, no letters, no logo, no frame. Nothing else is in the picture.
