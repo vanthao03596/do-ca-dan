@@ -89,7 +89,7 @@ function playExit(stage: Stage, outcome: Outcome<'exit'>, convoyAt: number | nul
   const toSlot = Phaser.Math.Distance.BetweenPoints(edge, parked)
   const edgeMs = DRIVE_MS * (toEdge / (toEdge + toSlot))
 
-  view.setToTop()
+  view.setGround(null).setToTop()
   scene.tweens.add({
     targets: view, ...edge, duration: edgeMs, ease: 'Linear',
     onStart: () => feedback.play('start'),
@@ -120,7 +120,7 @@ function playDepartures(stage: Stage, { departures }: Outcome<'exit'>, convoyAt:
     const bike = hud.slotCar(departure.slot)!
     const [{ color, customer }] = queue.splice(departure.queueIndex, 1)
     const rideOff = () => {
-      bike.seat(color)
+      bike.seat(color).setGround(null)
       const next = () => depart(index + 1)
       if (index === convoyAt) playConvoy(stage, bike, color, next)
       else playRideOff(stage, bike, next)
@@ -192,7 +192,7 @@ function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): 
   const contact = forward(car.dir, (path.length + 1) * layout.cell - touchDistance(car.dir))
 
   // Like the car in `playExit`: `carAt` gives a tap to the lower car, here the one it hits.
-  view.setToTop()
+  view.setGround(null).setToTop()
   scene.tweens.add({
     targets: view, x: home.x + contact.x, y: home.y + contact.y, duration: RAM_MS, ease: 'Quad.easeIn',
     onComplete: () => {

@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { addText, BOXES, drawBox } from './draw.ts'
+import { addText, drawPanel, PANEL_EDGE } from './draw.ts'
 import { iconFrame } from './frames.ts'
 import { createButton } from './HudView.ts'
 import { isIntended, PANEL_GUARD_MS } from './input.ts'
@@ -7,8 +7,6 @@ import type { Rect } from './layout.ts'
 
 const WIDTH = 320
 const PADDING = 10
-/** The drawn edge at the top and at the bottom. */
-const EDGE = 3
 const LINE_HEIGHT = 18
 const STAR = { size: 24, gap: 4, count: 3 }
 const BUTTON = { height: 44, maxWidth: 160, gap: 8 }
@@ -29,7 +27,7 @@ export class Overlay {
 
   /**
    * Draws the panel in the middle of `area`, or draws it again there after a resize.
-   * With two lines of detail it needs 112 pixels, exactly what is free above the yard.
+   * With two lines of detail it needs 118 pixels: what is free above the yard, and the lower edge of the top bar.
    * The first button stands out. All of them ignore fingers that went down before the player could read the panel.
    */
   show({ area, title, detail, stars, buttons }: {
@@ -51,17 +49,17 @@ export class Overlay {
     const detailLines = detail ? detailText.getTextBounds().wrappedText.split('\n').length : 0
     const detailHeight = stars ? STAR.size : detailLines * LINE_HEIGHT
 
-    const content = 2 * EDGE + LINE_HEIGHT + detailHeight + BUTTON.height
+    const content = 2 * PANEL_EDGE + LINE_HEIGHT + detailHeight + BUTTON.height
     const space = Phaser.Math.Clamp(Math.floor((area.height - content) / SPACE.count), SPACE.min, SPACE.max)
     const height = content + SPACE.count * space
     const top = Math.max(area.y, Math.floor(area.y + (area.height - height) / 2))
 
-    const titleY = top + EDGE + space
+    const titleY = top + PANEL_EDGE + space
     const detailY = titleY + LINE_HEIGHT + space
     titleText.setPosition(centerX - Math.floor(titleText.width / 2), titleY)
     detailText.setPosition(centerX - Math.floor(detailText.width / 2), detailY)
     const panel = this.scene.add.graphics()
-    drawBox(panel, { x: centerX - WIDTH / 2, y: top, width: WIDTH, height }, BOXES.panel)
+    drawPanel(panel, { x: centerX - WIDTH / 2, y: top, width: WIDTH, height })
     this.root.add([panel, titleText, detailText])
     if (stars) this.root.add(this.createStars(stars, centerX, detailY))
 
@@ -72,10 +70,10 @@ export class Overlay {
     buttons.forEach(({ label, onTap }, index) => {
       const button = createButton(this.scene, label, { width: buttonWidth, height: BUTTON.height }, (downTime) => {
         if (isIntended(downTime, shownAt, PANEL_GUARD_MS)) onTap()
-      }, index === 0)
+      }, index === 0 ? 'main' : 'quiet')
       this.root.add(button.setPosition(
         centerX - rowWidth / 2 + buttonWidth / 2 + index * (buttonWidth + BUTTON.gap),
-        top + height - EDGE - space - BUTTON.height / 2,
+        top + height - PANEL_EDGE - space - BUTTON.height / 2,
       ))
     })
   }

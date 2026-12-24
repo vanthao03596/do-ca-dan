@@ -2,7 +2,8 @@ import Phaser from 'phaser'
 import type { Color, GameState } from '../rules/types.ts'
 import type { Settings } from '../session/settings.ts'
 import { BikeView } from './BikeView.ts'
-import { addText, blink, BOXES, COLORS, drawBox } from './draw.ts'
+import { addText, blink, COLORS, drawButton, drawShadow } from './draw.ts'
+import type { ButtonLook } from './draw.ts'
 import { ALERT_MARK_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME } from './frames.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
@@ -25,7 +26,9 @@ const BUTTON = { width: 86, height: 44 }
 const SWITCH = { width: 44, height: 44 }
 const BUTTON_GAP = 8
 const PRESSED_DEPTH = 2
-/** From the middle of a button's face to that of its touch area, which so fills the bar and stays off the yard. */
+/** From the middle of a button up to that of its face: the wall below is thicker than the outline above. */
+const FACE_OFFSET = -2
+/** From the middle of a button to that of its touch area, which so fills the bar and stays off the yard. */
 const TOUCH_OFFSET = -1
 const BAR_MARGIN = 10
 /** The dark line along the top of the bar, which `Backdrop` draws. */
@@ -33,6 +36,7 @@ const BAR_EDGE = 2
 const LINE_HEIGHT = 18
 /** How far above the feet the middle of a customer is. */
 const CUSTOMER_MIDDLE = 20
+const CUSTOMER_SHADOW = { width: 20, height: 5 }
 /** Customers behind the fence, and those further back from the fifth on. */
 const BEHIND_TINT = 0xc8c0b8
 const FAR_TINT = 0x9a9298
@@ -65,16 +69,16 @@ export class HudView {
     this.root = scene.add.container()
     this.settings = handlers.settings
     const { onRestart, onExportLog, onToggle, canVibrate } = handlers
-    this.addButton(TEXT.restart, BUTTON, onRestart)
+    this.addButton(TEXT.restart, BUTTON, onRestart, 'main')
     if (onExportLog) {
-      this.addButton(TEXT.exportLog, BUTTON, onExportLog, false)
+      this.addButton(TEXT.exportLog, BUTTON, onExportLog, 'quiet')
       return
     }
     const switches: (keyof Settings)[] = canVibrate ? ['sound', 'vibration'] : ['sound']
     for (const key of switches) {
       const icon = scene.add.image(0, 0, 'sprites', switchFrame(key, this.settings))
       this.switchIcons.set(key, icon)
-      this.addButton(icon, SWITCH, () => onToggle(key))
+      this.addButton(icon, SWITCH, () => onToggle(key), 'icon')
     }
   }
 
@@ -139,20 +143,23 @@ export class HudView {
 
   private addButton(
     face: string | Phaser.GameObjects.Image, size: { width: number; height: number },
-    onTap: (downTime: number) => void, isMain = true,
+    onTap: (downTime: number) => void, look: ButtonLook,
   ): void {
-    this.buttons.push({ view: createButton(this.scene, face, size, onTap, isMain), width: size.width })
+    this.buttons.push({ view: createButton(this.scene, face, size, onTap, look), width: size.width })
   }
 
   /** The fence stands between the customers who can be picked up and the others. */
   private renderCustomers({ queue, pickable }: GameState, layout: Layout): void {
     const right = layout.queue.x + layout.queue.width
     this.customers = []
+    // They stay on the ground: a customer still hops onto a bike.
+    const shadows = this.scene.add.graphics()
     for (const [index, color] of queue.entries()) {
       const { x, y, isFront } = customerSpot(layout, index, pickable)
       if (x + CUSTOMER_WIDTH / 2 > right) break
       const customer = this.scene.add.image(x, y, 'sprites', customerFrame(color, 'stand')).setOrigin(0.5, 1)
       this.customers.push(customer)
+      drawShadow(shadows, x, y - 1, CUSTOMER_SHADOW.width, 'pavement', CUSTOMER_SHADOW.height)
       if (isFront) {
         this.scene.tweens.add({
           targets: customer, y: y - 1, duration: BOB_MS, delay: index * BOB_MS / 2, yoyo: true, repeat: -1,
@@ -164,7 +171,7 @@ export class HudView {
     const fence = this.scene.add.tileSprite(
       0, layout.queue.y + FENCE.top, this.scene.scale.width, FENCE.height, 'sprites', FENCE_FRAME,
     ).setOrigin(0)
-    this.root.add([...this.customers.slice(pickable), fence, ...this.customers.slice(0, pickable)])
+    this.root.add([shadows, ...this.customers.slice(pickable), fence, ...this.customers.slice(0, pickable)])
   }
 
   private renderSlots({ slots }: GameState, layout: Layout): void {
@@ -178,7 +185,7 @@ export class HudView {
 
       if (car) {
         // Its direction, like its row and column, is still that of the yard. Here every bike faces its way out.
-        const view = new BikeView(this.scene, { color: car.color, dir: '>' }, x, y)
+        const view = new BikeView(this.scene, { color: car.color, dir: '>' }, x, y).setGround('road')
         this.root.add(view)
         return view
       }
@@ -207,23 +214,18 @@ function switchFrame(key: keyof Settings, settings: Settings): string {
 }
 
 /**
- * A button whose face is centred on its own position. `onTap` gets the time the finger went down.
+ * A button centred on its own position. `onTap` gets the time the finger went down.
  * The touch area covers the face and is at least `MIN_TOUCH_PIXELS` wide and high, so leave room around a smaller face.
- * One that is not the main button of its row gets a calmer face.
- * An image as its face becomes part of the button, which is then dark.
+ * An image as its face becomes part of the button.
  */
 export function createButton(
   scene: Phaser.Scene, face: string | Phaser.GameObjects.Image, { width, height }: { width: number; height: number },
-  onTap: (downTime: number) => void, isMain = true,
+  onTap: (downTime: number) => void, look: ButtonLook,
 ): Phaser.GameObjects.Container {
   const box = scene.add.graphics()
-  // Centred on the lit part of the face: the box is thicker at the bottom.
   const label = typeof face === 'string'
-    ? addText(scene, 0, -1, face, { color: COLORS.line }).setOrigin(0.5)
-    : face.setPosition(0, -1)
-  const labelY = label.y
-  const textColors = isMain ? BOXES.button : BOXES.quietButton
-  const colors = typeof face === 'string' ? textColors : BOXES.iconButton
+    ? addText(scene, 0, FACE_OFFSET, face, { color: COLORS.line }).setOrigin(0.5)
+    : face.setPosition(0, FACE_OFFSET)
   const touch = scene.add.zone(
     0, TOUCH_OFFSET, Math.max(width, MIN_TOUCH_PIXELS), Math.max(height, MIN_TOUCH_PIXELS),
   ).setInteractive()
@@ -231,10 +233,8 @@ export function createButton(
   /** The top sinks and the bottom stays, so a pressed button never leaves its place. */
   const draw = (isPressed: boolean) => {
     const depth = isPressed ? PRESSED_DEPTH : 0
-    drawBox(
-      box.clear(), { x: -width / 2, y: -height / 2 + depth, width, height: height - depth }, colors,
-    )
-    label.y = labelY + depth
+    drawButton(box.clear(), { x: -width / 2, y: -height / 2, width, height }, look, depth)
+    label.y = FACE_OFFSET + depth
   }
   draw(false)
 

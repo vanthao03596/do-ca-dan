@@ -19,6 +19,7 @@ import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
 import { Backdrop } from '../view/Backdrop.ts'
 import { BoardView } from '../view/BoardView.ts'
+import { PANEL_EDGE } from '../view/draw.ts'
 import { Feedback } from '../view/Feedback.ts'
 import { HudView } from '../view/HudView.ts'
 import {
@@ -279,7 +280,9 @@ export class Game extends Phaser.Scene {
 
     const { queue, slots, bar } = this.layout
     const slotsBottom = slots.y + slots.height
-    const aboveYard = { ...queue, height: slotsBottom - queue.y }
+    // The frame of the panel lies on the lower edge of the top bar, below its text.
+    const panelTop = queue.y - PANEL_EDGE
+    const aboveYard = { ...queue, y: panelTop, height: slotsBottom - panelTop }
     const yard = { ...slots, y: slotsBottom, height: bar.y - slotsBottom }
     const restart = { label: TEXT.restart, onTap: () => this.restart() }
 

@@ -2,20 +2,19 @@ import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { Cell, Dir, GameState } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
-import { blink, COLORS } from './draw.ts'
+import { blink, COLORS, drawJoints, JOINTS, SHADES } from './draw.ts'
 import { ALERT_MARK_FRAME, bikeFrame, HAND_FRAME, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
+import { GROUND_Y, slabAt } from './ground.ts'
 import { cellCenter, edgeBar, trailSquares } from './layout.ts'
 import type { Layout } from './layout.ts'
 
 const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }
 
-/** Marks on the ground of every cell, from its top left. */
-const SPECKLES = [[7, 9], [33, 30], [20, 41]]
+/** The kerb around the yard throws it on the slabs along the top and the left. */
+const KERB_SHADE = 2
 /** The column of the fingertip in the picture of the hand. */
 const FINGERTIP_X = 8
 const HAND_BOB = 4
-/** From the centre of a cell down to where the wheels of a bike touch the ground. */
-const GROUND_Y = 19
 const REACTION_HOP = 2
 const REACTION_HOPS = 3
 const REACTION_MS = 900
@@ -56,7 +55,7 @@ export class BoardView {
     }
     for (const car of state.cars) {
       const { x, y } = cellCenter(layout, car)
-      const view = new BikeView(this.scene, car, x, y)
+      const view = new BikeView(this.scene, car, x, y).setGround('yard')
       this.cars.set(car.id, view)
       this.root.add(view)
     }
@@ -197,20 +196,21 @@ export class BoardView {
     return this.scene.add.image(x, y, 'sprites', ALERT_MARK_FRAME)
   }
 
-  /** Every cell has a joint along its top and its left. */
-  private createGround({ rows, cols }: GameState, { board, cell }: Layout): Phaser.GameObjects.Graphics {
-    const ground = this.scene.add.graphics()
-    ground.fillStyle(COLORS.yard).fillRect(board.x, board.y, board.width, board.height)
-    ground.fillStyle(COLORS.yardDark)
+  /** One slab per cell, cut to its size. The joints come on top: a cut slab has lost its own edge. */
+  private createGround({ rows, cols }: GameState, layout: Layout): Phaser.GameObjects.Container {
+    const { board, cell } = layout
+    const ground = this.scene.add.container()
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
-        const x = board.x + col * cell
-        const y = board.y + row * cell
-        ground.fillRect(x, y, cell, 1).fillRect(x, y, 1, cell)
-        for (const [dx, dy] of SPECKLES) ground.fillRect(x + dx, y + dy, 1, 1)
+        const slab = this.scene.add.image(board.x + col * cell, board.y + row * cell, 'sprites', slabAt(row, col, true))
+        ground.add(slab.setOrigin(0).setCrop(0, 0, cell, cell))
       }
     }
-    return ground
+    const edges = this.scene.add.graphics()
+    drawJoints(edges, board, layout, JOINTS.inside)
+    edges.fillStyle(SHADES.yard)
+    edges.fillRect(board.x, board.y, board.width, KERB_SHADE).fillRect(board.x, board.y, KERB_SHADE, board.height)
+    return ground.add(edges)
   }
 }
 

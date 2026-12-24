@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
 import type { Color, Dir } from '../rules/types.ts'
+import { drawShadow } from './draw.ts'
+import type { Ground } from './draw.ts'
 import { bikeFrame, customerFrame, MARK_FRAME } from './frames.ts'
 import type { BikePose } from './frames.ts'
 
@@ -10,6 +12,8 @@ const FRAME_SIZE = 64
 /** The top left of a sitting customer inside the frame of a bike that faces right. */
 const RIDER = { x: 20, y: 3 }
 const PRESSED_DEPTH = 2
+/** By how the bike stands; `y` is from its middle down to that of the shadow. */
+const SHADOW = { across: { width: 44, y: 20 }, along: { width: 28, y: 21 } }
 const LEAN_POSES: readonly BikePose[] = ['stand', 'tilt', 'lie']
 
 /** Between the centres of a bike facing `dir` and one that stands across its way, when their bodies touch. */
@@ -25,6 +29,8 @@ export class BikeView extends Phaser.GameObjects.Container {
   private readonly color: Color
   private dir: Dir
   private leanValue = 0
+  private ground: Ground | null = null
+  private readonly shadow: Phaser.GameObjects.Graphics
   private readonly mark: Phaser.GameObjects.Image
   private readonly bike: Phaser.GameObjects.Image
   /** Everything that sinks under a finger. */
@@ -34,10 +40,11 @@ export class BikeView extends Phaser.GameObjects.Container {
     super(scene, x, y)
     this.color = color
     this.dir = dir
+    this.shadow = scene.add.graphics()
     this.mark = scene.add.image(0, 0, 'sprites', MARK_FRAME).setVisible(false)
     this.bike = scene.add.image(0, 0, 'sprites', bikeFrame(color, dir))
     this.sinking = scene.add.container(0, 0, this.bike)
-    this.add([this.mark, this.sinking])
+    this.add([this.shadow, this.mark, this.sinking])
     scene.add.existing(this)
   }
 
@@ -49,11 +56,20 @@ export class BikeView extends Phaser.GameObjects.Container {
   set lean(value: number) {
     this.leanValue = value
     this.updateFrame()
+    this.updateShadow()
   }
 
   setDir(dir: Dir): this {
     this.dir = dir
     this.updateFrame()
+    this.updateShadow()
+    return this
+  }
+
+  /** What the bike stands on, for the colour of its shadow. Null while it moves: no shadow. */
+  setGround(ground: Ground | null): this {
+    this.ground = ground
+    this.updateShadow()
     return this
   }
 
@@ -74,6 +90,14 @@ export class BikeView extends Phaser.GameObjects.Container {
     const top = RIDER.y - FRAME_SIZE / 2
     this.sinking.add(this.scene.add.image(left, top, 'sprites', customerFrame(customer, 'sit')).setOrigin(0))
     return this.setDir('>')
+  }
+
+  /** A bike that is falling over has none either. */
+  private updateShadow(): void {
+    this.shadow.clear()
+    if (!this.ground || this.leanValue !== 0) return
+    const { width, y } = this.dir === '<' || this.dir === '>' ? SHADOW.across : SHADOW.along
+    drawShadow(this.shadow, 0, y, width, this.ground)
   }
 
   private updateFrame(): void {
