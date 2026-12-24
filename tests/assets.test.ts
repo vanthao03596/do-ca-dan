@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
 import atlas from '../src/assets/sprites.json'
-import { allFrames, bikeFrame, obstacleFrame, SMALL_ALERT_MARK_FRAME } from '../src/view/frames.ts'
+import {
+  allFrames, bikeFrame, DARK_SLAB_FRAMES, guideFrame, obstacleFrame, SLAB_FRAMES, SMALL_ALERT_MARK_FRAME, toppleFrame,
+  WORN_SLAB_FRAMES,
+} from '../src/view/frames.ts'
+
+/** The frames by any name, for the functions that return a plain string. */
+const frames: Record<string, { frame: { w: number; h: number } }> = atlas.frames
 
 test('names bike frames by colour, view and fall', () => {
   expect(bikeFrame('A', '^')).toBe('bike-A-back')
@@ -26,4 +32,21 @@ test('every frame the code can ask for is in the atlas', () => {
 test('the small alert mark goes around one customer without touching the next', () => {
   expect(allFrames()).toContain(SMALL_ALERT_MARK_FRAME)
   expect(atlas.frames[SMALL_ALERT_MARK_FRAME].frame).toMatchObject({ w: 28, h: 44 })
+})
+
+test('the three faces of the guide are interchangeable', () => {
+  const faces = (['point', 'talk', 'cheer'] as const).map((face) => frames[guideFrame(face)].frame)
+  expect(faces.map(({ w, h }) => [w, h])).toEqual([[40, 40], [40, 40], [40, 40]])
+})
+
+test('a spent topple has the size of a fresh one', () => {
+  const [on, off] = [true, false].map((isLeft) => frames[toppleFrame(isLeft)].frame)
+  expect([on.w, on.h]).toEqual([24, 20])
+  expect([off.w, off.h]).toEqual([on.w, on.h])
+})
+
+test('a slab covers the largest cell', () => {
+  for (const name of [...SLAB_FRAMES, ...DARK_SLAB_FRAMES, ...WORN_SLAB_FRAMES]) {
+    expect(atlas.frames[name].frame).toMatchObject({ w: 56, h: 56 })
+  }
 })

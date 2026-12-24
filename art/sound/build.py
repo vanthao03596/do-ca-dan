@@ -132,10 +132,16 @@ def lose():
     return tune([(0.17, G5), (0.17, E5), (0.36, C5)])
 
 
+def talk():
+    """The guide opens his mouth: three short, soft notes."""
+    return [sample for hz in (E5, G5, E5) for sample in shape(tone(0.06, triangle, hz), 0.004, 0.02, halving=0.03)]
+
+
 # Length in seconds and peak level, where 1 is full scale. `horn` never fades, so it sounds louder than its peak.
 SOUNDS = [
     (start, 0.25, 0.42), (drive, 0.4, 0.36), (horn, 0.2, 0.25), (fall, 0.12, 0.42),
     (stand, 0.12, 0.42), (win, 0.9, 0.46), (lose, 0.7, 0.42),
+    (talk, 0.18, 0.30),
 ]
 
 

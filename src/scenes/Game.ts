@@ -1,5 +1,7 @@
 import Phaser from 'phaser'
 import pavementUrl from '../assets/pavement.png'
+import planksUrl from '../assets/planks.png'
+import roadUrl from '../assets/road.png'
 import atlasData from '../assets/sprites.json'
 import atlasUrl from '../assets/sprites.png'
 import boldFontUrl from '../assets/ui-bold.png'
@@ -95,6 +97,8 @@ export class Game extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, showLoadError)
     this.load.atlas('sprites', atlasUrl, atlasData)
     this.load.image('pavement', pavementUrl)
+    this.load.image('road', roadUrl)
+    this.load.image('planks', planksUrl)
     this.load.bitmapFont('ui', fontUrl, fontDataUrl)
     this.load.bitmapFont('ui-bold', boldFontUrl, boldFontDataUrl)
   }
@@ -134,7 +138,7 @@ export class Game extends Phaser.Scene {
 
   /** Also false for a file that arrived but was broken, for which the loader sends no error. */
   private hasAssets(): boolean {
-    return ['sprites', 'pavement'].every((key) => this.textures.exists(key))
+    return ['sprites', 'pavement', 'road', 'planks'].every((key) => this.textures.exists(key))
       && ['ui', 'ui-bold'].every((key) => this.cache.bitmapFont.exists(key))
   }
 

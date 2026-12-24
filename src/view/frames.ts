@@ -1,22 +1,38 @@
 import type { Cell, Color, Dir } from '../rules/types.ts'
 
 export type BikePose = 'stand' | 'ghost' | 'tilt' | 'lie'
-export type IconName = 'sound-on' | 'sound-off' | 'vibration-on' | 'vibration-off' | 'star-on' | 'star-off'
+export type IconName =
+  'sound-on' | 'sound-off' | 'vibration-on' | 'vibration-off' | 'star-on' | 'star-off' | 'help'
+export type GuideFace = 'point' | 'talk' | 'cheer'
+export type PropName = 'kumquat' | 'tea' | 'cone' | 'herbs' | 'tyres'
 
 export const HAND_FRAME = 'hand'
+export const HAND_PRESS_FRAME = 'hand-press'
+/** The ring around a finger that holds, filling up. */
+export const HOLD_FRAMES = ['hold-1', 'hold-2', 'hold-3', 'hold-4'] as const
+export const CUSTOMER_HEAD_FRAME = 'customer-head'
 /** The four corners of a 48 × 48 cell. */
 export const MARK_FRAME = 'mark'
 export const ALERT_MARK_FRAME = 'mark-red'
 /** The same for one customer, 28 × 44, so that it leaves the next one free. */
 export const SMALL_ALERT_MARK_FRAME = 'mark-red-small'
+export const SMALL_MARK_FRAME = 'mark-small'
 /** A 24 × 20 piece of iron railing that repeats sideways. */
 export const FENCE_FRAME = 'fence'
 export const REACTION_FRAMES = ['guard-headache', 'guard-jump', 'guard-cry'] as const
+/** The same plain slab in four turns, and the same again for the ground outside the yard. */
+export const SLAB_FRAMES = ['slab-0', 'slab-1', 'slab-2', 'slab-3'] as const
+export const DARK_SLAB_FRAMES = ['slab-dark-0', 'slab-dark-1', 'slab-dark-2', 'slab-dark-3'] as const
+export const WORN_SLAB_FRAMES = ['slab-crack', 'slab-oil', 'slab-grass'] as const
 
 const COLORS: readonly Color[] = ['A', 'B', 'C', 'D']
 const DIRS: readonly Dir[] = ['^', 'v', '<', '>']
 const POSES: readonly BikePose[] = ['stand', 'ghost', 'tilt', 'lie']
-const ICONS: readonly IconName[] = ['sound-on', 'sound-off', 'vibration-on', 'vibration-off', 'star-on', 'star-off']
+const ICONS: readonly IconName[] = [
+  'sound-on', 'sound-off', 'vibration-on', 'vibration-off', 'star-on', 'star-off', 'help',
+]
+const GUIDE_FACES: readonly GuideFace[] = ['point', 'talk', 'cheer']
+const PROPS: readonly PropName[] = ['kumquat', 'tea', 'cone', 'herbs', 'tyres']
 const OBSTACLES = ['cart', 'dog', 'stump'] as const
 
 const VIEW: Record<Dir, string> = { '^': 'back', 'v': 'front', '<': 'left', '>': 'right' }
@@ -37,6 +53,19 @@ export function iconFrame(name: IconName): string {
   return `icon-${name}`
 }
 
+export function guideFrame(face: GuideFace): string {
+  return `guide-${face}`
+}
+
+/** One of the topples of a level, in the top bar: still there, or spent. */
+export function toppleFrame(isLeft: boolean): string {
+  return isLeft ? 'topple-on' : 'topple-off'
+}
+
+export function propFrame(name: PropName): string {
+  return `prop-${name}`
+}
+
 export function customerFrame(color: Color, pose: 'stand' | 'sit'): string {
   return `customer-${color}-${pose}`
 }
@@ -54,7 +83,10 @@ export function allFrames(): string[] {
   const obstacles = OBSTACLES.map((_, col) => obstacleFrame({ row: 0, col }))
   return [
     ...new Set(bikes), ...customers, ...REACTION_FRAMES, ...obstacles, ...ICONS.map(iconFrame),
-    HAND_FRAME, MARK_FRAME, ALERT_MARK_FRAME, SMALL_ALERT_MARK_FRAME, FENCE_FRAME,
+    ...GUIDE_FACES.map(guideFrame), toppleFrame(true), toppleFrame(false), CUSTOMER_HEAD_FRAME,
+    ...SLAB_FRAMES, ...DARK_SLAB_FRAMES, ...WORN_SLAB_FRAMES, ...PROPS.map(propFrame),
+    HAND_FRAME, HAND_PRESS_FRAME, ...HOLD_FRAMES,
+    MARK_FRAME, SMALL_MARK_FRAME, ALERT_MARK_FRAME, SMALL_ALERT_MARK_FRAME, FENCE_FRAME,
   ]
 }
 
