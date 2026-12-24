@@ -1,4 +1,4 @@
-<!-- Bản chụp ngày 2026-12-24 (rev 52) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
+<!-- Bản chụp ngày 2026-12-24 (rev 55) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
 
 # Đổ Cả Dàn: tài liệu yêu cầu game
 
@@ -215,7 +215,7 @@ Luật chơi chạy theo lượt và không có yếu tố ngẫu nhiên. Vì v�
 | T-05 | Sau mỗi nước đi, game tự kiểm tra thế cờ còn thắng được không và ghi lại nước làm hỏng. Bản thử chưa báo cho người chơi. | Nên |
 | T-06 | Chạy mượt 60 khung hình mỗi giây trên điện thoại Android tầm trung. | Nên |
 | T-07 | Tải lần đầu dưới 5 MB, chơi được khi mất mạng sau khi đã tải. | Nên |
-| T-08 | Số sao cao nhất của từng màn và màn đang chơi được lưu trên máy, riêng cho từng mã người thử. Mở lại game thì vào màn đang chơi. | Phải |
+| T-08 | Số sao cao nhất của từng màn và màn đang chơi được lưu trên máy, riêng cho từng mã người thử. Mở lại game thì vào màn đang chơi, hoặc màn kế tiếp nếu vừa thắng. | Phải |
 
 Trong các lượt mô phỏng, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất khoảng 2.700 thế cờ thua, ở màn 50. Công cụ sinh màn loại những màn cần duyệt quá 3.100, để điện thoại không bị khựng.
 
@@ -318,7 +318,7 @@ Làm luật chơi bằng hình khối đơn giản trước, chỉ vẽ đẹp k
 | Kết quả thử | Quyết định |
 | --- | --- |
 | Cú đổ gây cười và được dùng có chủ đích | Đi tiếp: thêm màn, thêm phần chơi lâu dài |
-| Gây cười nhưng ít ai cố tình dùng | Sửa màn 3 và 4, thử nhấn giữ để xem trước, rồi thử lại một vòng |
+| Gây cười nhưng ít ai cố tình dùng | Sửa màn 3, đổi màn 4 sang màn dự bị, thử nhấn giữ để xem trước, rồi thử lại một vòng |
 | Người chơi coi cú đổ là lỗi hoặc xui | Đổi luật đổ hoặc dừng ý tưởng |
 
 ### Chưa làm trong bản thử
@@ -369,7 +369,7 @@ Rủi ro lớn nhất là người chơi không đoán được hàng xe sẽ d�
 | 24/12/2026 | Mục tiêu hiểu luật | Ghi rõ là không có người giải thích, còn chỉ dẫn trong game thì được. Ngưỡng giữ nguyên. |
 | 24/12/2026 | Dữ liệu năm màn | Thêm trường guide, để đổi chỉ dẫn mà không phải sửa mã (T-02). |
 | 24/12/2026 | 50 màn chơi, M-06 tới M-08 | Từ 5 lên 50 màn, 45 màn do công cụ sinh theo đường khó đặt trước. Năm màn chơi vài phút là hết, còn vẽ tay thì lâu và khó biết màn nào khó hơn. |
-| 24/12/2026 | Màn 4 và 5 | Màn 4 cũ thành màn 20, màn 5 cũ thành màn 50. Hai màn này quá khó để đứng ở đầu game. |
+| 24/12/2026 | Màn 4 và 5 | Màn 4 cũ thành màn 20, màn 5 cũ thành màn 50. Hai màn này quá khó để đứng ở đầu game. Màn 4 mới dễ hơn, vẫn phải làm đổ mới qua, nên mục tiêu về cú đổ ở màn 3 và 4 giữ nguyên. |
 | 24/12/2026 | G-08, thanh dưới, tài nguyên, sự kiện cần ghi | Thêm bảng chọn màn và sự kiện chọn màn, vì có nhiều màn thì người chơi cần quay lại màn cũ. |
 | 24/12/2026 | T-08, sự kiện cần ghi | Thêm lưu tiến độ trên máy. Nhật ký chỉ giữ 4.000 bản ghi, vì nhật ký đầy bộ nhớ thì tiến độ cũng không lưu được. |
 | 24/12/2026 | Mục tiêu muốn chơi tiếp | Đo bằng số người tự chơi tiếp sau màn 5, thay cho tự hỏi màn 6, vì giờ đã có màn 6. |
