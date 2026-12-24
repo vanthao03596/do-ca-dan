@@ -37,8 +37,9 @@ export class Popup {
     this.shownAt = performance.now()
   }
 
-  /** Empties `content` and fits the cover to the canvas. */
+  /** Empties `content`, stops what moves directly in it, and fits the cover to the canvas. */
   clear(): void {
+    this.scene.tweens.killTweensOf(this.content.list)
     this.content.removeAll(true)
     this.cover.setSize(this.scene.scale.width, this.scene.scale.height)
   }

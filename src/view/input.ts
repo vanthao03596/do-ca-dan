@@ -15,8 +15,8 @@ export function parseStartParams(search: string, levelCount: number): StartParam
 /** How long a new panel ignores touches: a player who taps fast has not read it yet. */
 export const PANEL_GUARD_MS = 500
 /**
- * Against double taps: how long the yard, the restart button and the help button ignore touches after a level starts,
- * and how long everything does after the help panel closes.
+ * Against double taps: how long the yard, and the buttons that restart it or open a panel, ignore touches
+ * after a level starts, and how long everything does after a panel closes.
  */
 export const LEVEL_GUARD_MS = 400
 

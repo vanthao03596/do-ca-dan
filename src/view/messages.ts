@@ -7,10 +7,10 @@ export const TEXT = {
   exportLog: 'Xuất log',
   undo: 'Lùi lại',
   next: 'Màn tiếp',
-  fromFirst: 'Chơi lại từ màn 1',
   toppleLabel: 'Đổ',
   praise: 'Đúng rồi!',
   help: 'Cách chơi',
+  levels: 'Chọn màn',
   nextPage: 'Tiếp',
   close: 'Đóng',
   play: 'Chơi thôi',
@@ -19,6 +19,7 @@ export const TEXT = {
   loadError: 'Không tải được hình. Kiểm tra mạng rồi tải lại trang.',
   won: (levelId: number) => `Qua màn ${levelId}`,
   level: (levelId: number, count: number) => `Màn ${levelId}/${count}`,
+  passed: (won: number, count: number) => `Đã qua ${won}/${count} màn`,
   customers: (left: number) => `Khách: ${left}`,
 }
 

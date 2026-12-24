@@ -14,7 +14,7 @@ import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
 import type { Hint } from '../session/GameSession.ts'
-import { createProgressStore } from '../session/progress.ts'
+import { createProgressStore, levelTiles } from '../session/progress.ts'
 import { loadSettings, saveSettings } from '../session/settings.ts'
 import type { Settings } from '../session/settings.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
@@ -34,6 +34,7 @@ import {
 } from '../view/input.ts'
 import { computeLayout, customerSpot, slotCenter } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
+import { LevelPanel } from '../view/LevelPanel.ts'
 import { lossMessage, TEXT } from '../view/messages.ts'
 import { Overlay } from '../view/Overlay.ts'
 
@@ -84,6 +85,7 @@ export class Game extends Phaser.Scene {
   private guide!: GuideView
   private overlay!: Overlay
   private help!: HelpPanel
+  private levelPanel!: LevelPanel
   private feedback!: Feedback
   private levelIndex!: number
   private attempt!: number
@@ -130,7 +132,9 @@ export class Game extends Phaser.Scene {
       onHelp: (downTime) => {
         if (this.isLevelReady(downTime)) this.openHelp()
       },
-      onExportLog: showLog ? exportLog : null,
+      onLevels: (downTime) => {
+        if (this.isLevelReady(downTime)) this.openLevels()
+      },
       settings,
       onToggle: (key) => this.toggle(key),
       canVibrate: this.feedback.canVibrate,
@@ -142,6 +146,10 @@ export class Game extends Phaser.Scene {
     this.guide = new GuideView(this, config, wordsLayer, () => this.feedback.play('talk'))
     this.overlay = new Overlay(this)
     this.help = new HelpPanel(this, config)
+    this.levelPanel = new LevelPanel(this, {
+      onPick: (levelId) => this.pick(levelId),
+      onExportLog: showLog ? exportLog : null,
+    })
     this.startLevel(start.levelIndex, start.attempt)
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this)
@@ -201,12 +209,35 @@ export class Game extends Phaser.Scene {
     if (this.session.rewind()) this.showSession()
   }
 
-  /** Nothing goes on behind the panel, and no finger that is down now does anything when it lifts. */
+  private pick(levelId: number): void {
+    this.session.logPick(levelId)
+    this.startLevel(levels.findIndex(({ id }) => id === levelId), 1)
+  }
+
   private openHelp(): void {
+    if (this.isPanelUp) return
     this.session.logHelp()
+    this.settleForPanel()
+    this.help.open(this.layout)
+  }
+
+  private openLevels(): void {
+    if (this.isPanelUp) return
+    this.settleForPanel()
+    const tiles = levelTiles(levels.map(({ id }) => id), store.progress)
+    // Not `current` of the store: another tab may have started a level since.
+    this.levelPanel.open(this.layout, tiles, levels[this.levelIndex].id)
+  }
+
+  /** A panel is open, or closed a moment ago. */
+  private get isPanelUp(): boolean {
+    return this.help.blocksTouches || this.levelPanel.blocksTouches
+  }
+
+  /** Nothing goes on behind a panel, and no finger that is down now does anything when it lifts. */
+  private settleForPanel(): void {
     this.redraw()
     this.events.emit(DROP_TOUCHES_EVENT)
-    this.help.open(this.layout)
   }
 
   private toggle(key: keyof Settings): void {
@@ -239,7 +270,7 @@ export class Game extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     // Only a mouse can still have a press here, when a second button goes down.
     this.releasePresses([pointer.id])
-    if (this.help.blocksTouches || this.session.status.kind !== 'playing') return
+    if (this.isPanelUp || this.session.status.kind !== 'playing') return
     if (!this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
     if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
@@ -381,7 +412,7 @@ export class Game extends Phaser.Scene {
       title: isLastLevel ? TEXT.lastWon : TEXT.won(levels[this.levelIndex].id),
       stars: stars ?? undefined,
       buttons: isLastLevel
-        ? [{ label: TEXT.fromFirst, onTap: () => this.startLevel(0, 1) }]
+        ? [{ label: TEXT.levels, onTap: () => this.openLevels() }]
         : [{ label: TEXT.next, onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
     })
   }
@@ -393,6 +424,7 @@ export class Game extends Phaser.Scene {
 
     this.redraw()
     this.help.redraw(this.layout)
+    this.levelPanel.redraw(this.layout)
   }
 
   /** Draws the latest state in place of any animation or preview. A result panel or a hint that is up stays up. */

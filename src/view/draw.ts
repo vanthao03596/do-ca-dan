@@ -22,6 +22,8 @@ export const COLORS = {
   kerbFace: YARD_SHADE,
   wood: WOOD,
   alert: toNumber(palette.alert[0]),
+  /** The shade that something throws on the dark face of a panel. */
+  panelShade: BAR_SHADE,
   /** For what is there but not in use. */
   calm: METAL_DARK,
 }

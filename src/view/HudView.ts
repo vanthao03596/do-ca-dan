@@ -17,8 +17,7 @@ export interface HudHandlers {
   /** `downTime` is when the finger went down. */
   onRestart: (downTime: number) => void
   onHelp: (downTime: number) => void
-  /** Null hides the export button. */
-  onExportLog: (() => void) | null
+  onLevels: (downTime: number) => void
   /** Read again by every `updateSwitches`. */
   settings: Settings
   onToggle: (key: keyof Settings) => void
@@ -90,16 +89,16 @@ export class HudView {
     this.settings = handlers.settings
     this.levelCount = handlers.levelCount
     this.maxTopples = handlers.maxTopples
-    const { onRestart, onHelp, onExportLog, onToggle, canVibrate } = handlers
-    const helpIcon = scene.add.image(0, 0, 'sprites', iconFrame('help'))
-    this.addButton(this.leftButtons, helpIcon, ICON_BUTTON, onHelp, 'icon')
+    const { onRestart, onHelp, onLevels, onToggle, canVibrate } = handlers
+    const icon = (frame: string) => scene.add.image(0, 0, 'sprites', frame)
+    this.addButton(this.leftButtons, icon(iconFrame('help')), ICON_BUTTON, onHelp, 'icon')
+    this.addButton(this.leftButtons, icon(iconFrame('levels')), ICON_BUTTON, onLevels, 'icon')
     this.addButton(this.rightButtons, TEXT.restart, BUTTON, onRestart, 'main')
-    if (onExportLog) this.addButton(this.rightButtons, TEXT.exportLog, BUTTON, onExportLog, 'quiet')
     const switches: (keyof Settings)[] = canVibrate ? ['sound', 'vibration'] : ['sound']
     for (const key of switches) {
-      const icon = scene.add.image(0, 0, 'sprites', switchFrame(key, this.settings))
-      this.switchIcons.set(key, icon)
-      this.addButton(this.rightButtons, icon, ICON_BUTTON, () => onToggle(key), 'icon')
+      const switchIcon = icon(switchFrame(key, this.settings))
+      this.switchIcons.set(key, switchIcon)
+      this.addButton(this.rightButtons, switchIcon, ICON_BUTTON, () => onToggle(key), 'icon')
     }
   }
 
@@ -268,7 +267,7 @@ export class HudView {
     ])
   }
 
-  /** Even with the export button both groups fit from 360 pixels on, and `pixelScale` makes no canvas narrower. */
+  /** Both groups fit from 360 pixels on, and `pixelScale` makes no canvas narrower. */
   private placeButtons(bar: Rect): void {
     const middle = bar.y + (BAR_EDGE + bar.height) / 2
     let left = bar.x + BAR_MARGIN
