@@ -121,6 +121,7 @@ function playDepartures(stage: Stage, { departures }: Outcome<'exit'>, convoyAt:
     const [{ color, place }] = queue.splice(departure.queueIndex, 1)
     const customer = hud.liftCustomer(place)
     const rideOff = () => {
+      hud.countCustomers(queue.length)
       bike.seat(color).setGround(null)
       const next = () => depart(index + 1)
       if (index === convoyAt) playConvoy(stage, bike, color, next)
@@ -187,7 +188,7 @@ function playConvoy(stage: Stage, leader: BikeView, color: Color, onComplete: ()
 }
 
 function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): void {
-  const { scene, board, layout } = stage
+  const { scene, board, hud, layout } = stage
   const { car, view } = findCar(stage, carId)
   const home = { x: view.x, y: view.y }
   const contact = forward(car.dir, (path.length + 1) * layout.cell - touchDistance(car.dir))
@@ -197,6 +198,7 @@ function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): 
   scene.tweens.add({
     targets: view, x: home.x + contact.x, y: home.y + contact.y, duration: RAM_MS, ease: 'Quad.easeIn',
     onComplete: () => {
+      hud.spendTopple()
       scene.tweens.add({
         targets: view, ...home, duration: BOUNCE_BACK_MS, ease: 'Quad.easeOut',
         onComplete: () => view.setGround('yard'),

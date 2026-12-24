@@ -8,5 +8,5 @@ test('explains each loss in one sentence (K-03)', () => {
 })
 
 test('puts the numbers into the texts', () => {
-  expect([TEXT.won(3), TEXT.level(3), TEXT.topples(2)]).toEqual(['Qua màn 3', 'Màn 3', 'Lượt đổ: 2'])
+  expect([TEXT.won(3), TEXT.level(3, 5), TEXT.customers(10)]).toEqual(['Qua màn 3', 'Màn 3/5', 'Khách: 10'])
 })

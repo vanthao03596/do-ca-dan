@@ -119,6 +119,8 @@ export class Game extends Phaser.Scene {
       settings,
       onToggle: (key) => this.toggle(key),
       canVibrate: this.feedback.canVibrate,
+      levelCount: levels.length,
+      maxTopples: config.maxTopples,
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)

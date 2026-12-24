@@ -4,7 +4,9 @@ import type { Settings } from '../session/settings.ts'
 import { BikeView } from './BikeView.ts'
 import { addText, blink, COLORS, drawButton, drawShadow } from './draw.ts'
 import type { ButtonLook } from './draw.ts'
-import { ALERT_MARK_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME } from './frames.ts'
+import {
+  ALERT_MARK_FRAME, CUSTOMER_HEAD_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME, toppleFrame,
+} from './frames.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
 import { TEXT } from './messages.ts'
@@ -13,13 +15,16 @@ import { MIN_TOUCH_PIXELS } from './pixelScale.ts'
 export interface HudHandlers {
   /** `downTime` is when the finger went down. */
   onRestart: (downTime: number) => void
-  /** Null hides the export button. Otherwise it takes the place of both switches: the bar has no room for all. */
+  /** Null hides the export button. */
   onExportLog: (() => void) | null
   /** Read again by every `updateSwitches`. */
   settings: Settings
   onToggle: (key: keyof Settings) => void
   /** False hides the vibration switch. */
   canVibrate: boolean
+  levelCount: number
+  /** How many topples every level starts with. */
+  maxTopples: number
 }
 
 const BUTTON = { width: 86, height: 44 }
@@ -33,7 +38,13 @@ const TOUCH_OFFSET = -1
 const BAR_MARGIN = 10
 /** The dark line along the top of the bar, which `Backdrop` draws. */
 const BAR_EDGE = 2
-const LINE_HEIGHT = 18
+/** The top bar. The text ends above y 18, where the panel of a stuck game begins. */
+const TOP = { textY: 3, iconY: 1, left: 10, right: 6 }
+/** From the middle of the top bar. Fixed, so that nothing moves when the number gets shorter. */
+const CUSTOMER_COUNT = { headX: -54, textX: -30 }
+const TOPPLE_PITCH = 24
+/** From the start of the label to the first topple. */
+const TOPPLE_LABEL_WIDTH = 20
 /** How far above the feet the middle of a customer is. */
 const CUSTOMER_MIDDLE = 20
 const CUSTOMER_SHADOW = { width: 20, height: 5 }
@@ -48,20 +59,26 @@ const DASH = { length: 3, thickness: 2 }
 const LAST_SLOT_BLINK_MS = 400
 const FLASHES = 3
 const FLASH_MS = 100
+/** Over before even a single bike stands again, when the next `render` comes. */
+const SPEND = { flashes: 2, ms: 70 }
 
-/** Everything around the yard: customers, waiting slots and the bottom bar. */
+/** Everything around the yard: the top bar, customers, waiting slots and the bottom bar. */
 export class HudView {
   private readonly scene: Phaser.Scene
   private readonly root: Phaser.GameObjects.Container
   /** From right to left. Never drawn again: a finger can be down on one while the rest is. */
   private readonly buttons: { view: Phaser.GameObjects.Container; width: number }[] = []
   private readonly settings: Settings
+  private readonly levelCount: number
+  private readonly maxTopples: number
   private readonly switchIcons = new Map<keyof Settings, Phaser.GameObjects.Image>()
   private slotCars: (BikeView | undefined)[] = []
   private customers: Phaser.GameObjects.Image[] = []
   /** By the same index. Not part of the customers: they stay on the ground when one bobs. */
   private customerShadows: Phaser.GameObjects.Graphics[] = []
-  private topplesText!: Phaser.GameObjects.BitmapText
+  private customersText!: Phaser.GameObjects.BitmapText
+  /** The ones that are left come first. */
+  private toppleIcons: Phaser.GameObjects.Image[] = []
   private state!: GameState
   private layout!: Layout
   private levelNumber = 1
@@ -70,12 +87,11 @@ export class HudView {
     this.scene = scene
     this.root = scene.add.container()
     this.settings = handlers.settings
+    this.levelCount = handlers.levelCount
+    this.maxTopples = handlers.maxTopples
     const { onRestart, onExportLog, onToggle, canVibrate } = handlers
     this.addButton(TEXT.restart, BUTTON, onRestart, 'main')
-    if (onExportLog) {
-      this.addButton(TEXT.exportLog, BUTTON, onExportLog, 'quiet')
-      return
-    }
+    if (onExportLog) this.addButton(TEXT.exportLog, BUTTON, onExportLog, 'quiet')
     const switches: (keyof Settings)[] = canVibrate ? ['sound', 'vibration'] : ['sound']
     for (const key of switches) {
       const icon = scene.add.image(0, 0, 'sprites', switchFrame(key, this.settings))
@@ -99,7 +115,8 @@ export class HudView {
 
     this.renderCustomers(state, layout)
     this.renderSlots(state, layout)
-    this.renderBar(state, layout.bar, levelNumber)
+    this.renderTop(state, layout.top, levelNumber)
+    this.placeButtons(layout.bar)
   }
 
   slotCar(slot: number): BikeView | undefined {
@@ -128,10 +145,24 @@ export class HudView {
     return this.customers[index]
   }
 
-  /** Points at the counter when a topple fails because none are left. Lasts until it ends or the next `render`. */
+  /** The number of customers left, ahead of the next `render`. */
+  countCustomers(left: number): void {
+    this.customersText.setText(TEXT.customers(left))
+  }
+
+  /** Blinks the topple that is being used, then greys it out. */
+  spendTopple(): void {
+    const icon = this.toppleIcons[this.state.topplesLeft - 1]
+    blink(this.scene, icon, SPEND.flashes, SPEND.ms, () => icon.setFrame(toppleFrame(false)))
+  }
+
+  /** Points at the topples when one fails because none are left. Lasts until it ends or the next `render`. */
   flashTopples(): void {
-    const text = this.topplesText.setTint(COLORS.alert)
-    blink(this.scene, text, FLASHES, FLASH_MS, () => text.setTint(COLORS.cream))
+    for (const icon of this.toppleIcons) {
+      // Filled: the usual tint would hardly show on the dark picture of a spent topple.
+      icon.setTint(COLORS.alert).setTintMode(Phaser.TintModes.FILL)
+      blink(this.scene, icon, FLASHES, FLASH_MS, () => icon.clearTint())
+    }
   }
 
   /** Marks the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
@@ -204,12 +235,26 @@ export class HudView {
     })
   }
 
-  private renderBar({ topplesLeft }: GameState, bar: Rect, levelNumber: number): void {
-    const left = bar.x + BAR_MARGIN
-    const middle = bar.y + (BAR_EDGE + bar.height) / 2
-    this.topplesText = addText(this.scene, left, middle, TEXT.topples(topplesLeft))
-    this.root.add([addText(this.scene, left, middle - LINE_HEIGHT, TEXT.level(levelNumber)), this.topplesText])
+  private renderTop({ queue, topplesLeft }: GameState, top: Rect, levelNumber: number): void {
+    const text = (x: number, content: string) => addText(this.scene, x, top.y + TOP.textY, content)
+    const icon = (x: number, frame: string) =>
+      this.scene.add.image(x, top.y + TOP.iconY, 'sprites', frame).setOrigin(0)
+    const middle = Math.floor(top.x + top.width / 2)
+    const firstTopple = top.x + top.width - TOP.right - this.maxTopples * TOPPLE_PITCH
 
+    this.customersText = text(middle + CUSTOMER_COUNT.textX, TEXT.customers(queue.length))
+    this.toppleIcons = Array.from({ length: this.maxTopples }, (_, index) =>
+      icon(firstTopple + index * TOPPLE_PITCH, toppleFrame(index < topplesLeft)))
+    this.root.add([
+      text(top.x + TOP.left, TEXT.level(levelNumber, this.levelCount)),
+      icon(middle + CUSTOMER_COUNT.headX, CUSTOMER_HEAD_FRAME), this.customersText,
+      text(firstTopple - TOPPLE_LABEL_WIDTH, TEXT.toppleLabel), ...this.toppleIcons,
+    ])
+  }
+
+  /** From the right edge. The left end stays free for one more switch, even with the export button. */
+  private placeButtons(bar: Rect): void {
+    const middle = bar.y + (BAR_EDGE + bar.height) / 2
     let right = bar.x + bar.width - BAR_MARGIN
     for (const { view, width } of this.buttons) {
       view.setPosition(right - width / 2, middle)

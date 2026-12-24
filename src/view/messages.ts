@@ -8,12 +8,13 @@ export const TEXT = {
   undo: 'Lùi lại',
   next: 'Màn tiếp',
   fromFirst: 'Chơi lại từ màn 1',
+  toppleLabel: 'Đổ',
   lost: 'Thua rồi',
   lastWon: 'Hết màn rồi!',
   loadError: 'Không tải được hình. Kiểm tra mạng rồi tải lại trang.',
   won: (levelId: number) => `Qua màn ${levelId}`,
-  level: (levelId: number) => `Màn ${levelId}`,
-  topples: (left: number) => `Lượt đổ: ${left}`,
+  level: (levelId: number, count: number) => `Màn ${levelId}/${count}`,
+  customers: (left: number) => `Khách: ${left}`,
 }
 
 /** Says in one sentence why the game was lost. */
