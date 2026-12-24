@@ -188,7 +188,7 @@ test.each(game.levels.filter((l) => l.guide).map((l) => l.id))('following every 
   expect(followed).toBeGreaterThan(0)
 })
 
-test.each([3, 4, 5])('level %i has no guide (M-04)', (id) => {
+test.each([3, 20, 50])('level %i has no guide (M-04)', (id) => {
   expect(play(id, []).session.hint).toBeNull()
 })
 

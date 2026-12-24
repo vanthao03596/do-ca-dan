@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { createState, parseLevels } from '../src/rules/level.ts'
+import { KEPT } from '../tools/levels/curve.ts'
 import { game } from './helpers.ts'
 
 const valid = () => ({
@@ -7,10 +8,11 @@ const valid = () => ({
   levels: [{ id: 7, par: 0, queue: 'AB', map: ['A> .', '# Bv'] }],
 })
 
-test('ships the five trial levels first', () => {
+test('ships fifty levels, with the handmade ones in their places', () => {
   expect(game.config).toEqual({ slots: 3, pickable: 2, maxTopples: 3 })
-  expect(game.levels.slice(0, 5).map((l) => l.id)).toEqual([1, 2, 3, 4, 5])
-  expect(game.levels.slice(0, 5).map((l) => createState(l, game.config).cars.length)).toEqual([8, 10, 12, 14, 16])
+  expect(game.levels.map((l) => l.id)).toEqual(Array.from({ length: 50 }, (_, i) => i + 1))
+  const handmade = game.levels.filter((l) => KEPT.includes(l.id))
+  expect(handmade.map((l) => createState(l, game.config).cars.length)).toEqual([8, 10, 12, 14, 16])
 })
 
 test('only the first two levels have a guide (M-04)', () => {
