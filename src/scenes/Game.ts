@@ -54,7 +54,7 @@ const store = createProgressStore(localStore, player)
 // Lasts as long as the tab, so that a reload goes on where the player was.
 const visitStorage = openStorage('sessionStorage')
 const start = loadVisit(visitStorage, search, levels.length)
-  ?? { session: createSessionId(), levelIndex: requestedIndex ?? lastPlayedIndex(), attempt: 1 }
+  ?? { session: createSessionId(), levelIndex: requestedIndex ?? currentLevelIndex(), attempt: 1 }
 
 const settings = loadSettings(localStore)
 
@@ -180,9 +180,14 @@ export class Game extends Phaser.Scene {
       defer: deferred.defer,
     })
     this.guide.forget()
-    saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
-    store.start(levels[levelIndex].id)
+    this.goOnWith(levelIndex, attempt)
     this.showSession()
+  }
+
+  /** Stores where the player comes back to. Attempt 0 is a level that is not started yet. */
+  private goOnWith(levelIndex: number, attempt: number): void {
+    saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    store.setCurrent(levels[levelIndex].id)
   }
 
   /** Draws the session as it is now, in place of whatever was on screen. */
@@ -210,8 +215,11 @@ export class Game extends Phaser.Scene {
   }
 
   private pick(levelId: number): void {
+    const levelIndex = levels.findIndex(({ id }) => id === levelId)
+    // The player goes on with the level on screen: closing the panel is all it takes.
+    if (levelIndex === this.levelIndex && this.session.status.kind === 'playing') return
     this.session.logPick(levelId)
-    this.startLevel(levels.findIndex(({ id }) => id === levelId), 1)
+    this.startLevel(levelIndex, 1)
   }
 
   private openHelp(): void {
@@ -225,7 +233,7 @@ export class Game extends Phaser.Scene {
     if (this.isPanelUp) return
     this.settleForPanel()
     const tiles = levelTiles(levels.map(({ id }) => id), store.progress)
-    // Not `current` of the store: another tab may have started a level since.
+    // Not `current` of the store: that is the next level after a win, or one that another tab started.
     this.levelPanel.open(this.layout, tiles, levels[this.levelIndex].id)
   }
 
@@ -327,7 +335,11 @@ export class Game extends Phaser.Scene {
     if (!result) return
     // At once: the player may close the page while the last car still drives.
     const { stars } = this.session
-    if (stars !== null) store.win(levels[this.levelIndex].id, stars)
+    if (stars !== null) {
+      store.win(levels[this.levelIndex].id, stars)
+      // After the last level the player stays there, and a reload is its next attempt.
+      if (this.levelIndex < levels.length - 1) this.goOnWith(this.levelIndex + 1, 0)
+    }
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
     // Nothing to say while the losing car drives, neither the words nor praise for the move before.
@@ -447,8 +459,8 @@ export class Game extends Phaser.Scene {
   }
 }
 
-/** The level played last in any tab, or the first when there is none or it no longer exists. */
-function lastPlayedIndex(): number {
+/** The level to go on with after the last visit in any tab, or the first when there is none or it no longer exists. */
+function currentLevelIndex(): number {
   const { current } = store.progress
   return Math.max(0, levels.findIndex(({ id }) => id === current))
 }

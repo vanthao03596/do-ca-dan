@@ -4,7 +4,10 @@ type ProgressStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export type Stars = 1 | 2 | 3
 
-/** By level id, not by place: levels can be swapped later. `current` is the level started last. */
+/**
+ * By level id, not by place: levels can be swapped later. `current` is the level to go on with in a new visit:
+ * the one started last, or the one after it once that is won.
+ */
 export interface Progress { best: Readonly<Record<number, Stars>>; current: number | null }
 
 export interface LevelTile { id: number; state: 'won' | 'open' | 'locked'; stars: 0 | Stars }
@@ -22,35 +25,35 @@ export function levelTiles(ids: readonly number[], { best }: Progress): LevelTil
 }
 
 export interface ProgressStore {
+  /** Reads storage every time: another tab may have won or started something. */
   readonly progress: Progress
-  start(levelId: number): void
+  setCurrent(levelId: number): void
   /** Keeps the better result. */
   win(levelId: number, stars: Stars): void
 }
 
-/** One for every tester code. Reads what is stored before it writes: another tab may have won something. */
+/** One for every tester code. Memory holds what storage cannot, for example while it is blocked. */
 export function createProgressStore(storage: ProgressStorage | null, player: string | null): ProgressStore {
   const key = player === null ? STORAGE_KEY : `${STORAGE_KEY}:${player}`
   let progress: Progress = { best: {}, current: null }
-  /** Until it is written, the level started here counts, not the stored one. */
+  /** Until it is written, the level set here counts, not the stored one. */
   let isCurrentUnsaved = false
 
-  try {
-    if (storage) progress = readProgress(storage, key)
-  } catch {
-    // Blocked: memory is all there is.
+  /** Throws when storage is blocked. */
+  const takeInStored = () => {
+    if (!storage) return
+    const stored = readProgress(storage, key)
+    progress = {
+      best: mergeBest(stored.best, progress.best),
+      current: isCurrentUnsaved ? progress.current : stored.current,
+    }
   }
 
   const save = () => {
-    if (!storage) return
     try {
       // If reading fails, nothing is written: that would replace results that are only out of reach.
-      const stored = readProgress(storage, key)
-      progress = {
-        best: mergeBest(stored.best, progress.best),
-        current: isCurrentUnsaved ? progress.current : stored.current,
-      }
-      storage.setItem(key, JSON.stringify(progress))
+      takeInStored()
+      storage?.setItem(key, JSON.stringify(progress))
       isCurrentUnsaved = false
     } catch {
       // Storage is full or blocked. The next change tries again.
@@ -58,8 +61,15 @@ export function createProgressStore(storage: ProgressStorage | null, player: str
   }
 
   return {
-    get progress() { return progress },
-    start(levelId) {
+    get progress() {
+      try {
+        takeInStored()
+      } catch {
+        // Blocked: memory is all there is.
+      }
+      return progress
+    },
+    setCurrent(levelId) {
       progress = { ...progress, current: levelId }
       isCurrentUnsaved = true
       save()

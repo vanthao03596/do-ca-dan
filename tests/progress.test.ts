@@ -13,6 +13,7 @@ const memory = (initial: Record<string, string> = {}) => {
     setItem: (k: string, v: string) => { values.set(k, v) },
   }
 }
+const deny = () => { throw new Error('denied') }
 
 test('a new player can choose among the first three levels', () => {
   expect(states({})).toEqual(['open', 'open', 'open', 'locked', 'locked', 'locked', 'locked'])
@@ -52,15 +53,43 @@ test('tiles carry the id and the best stars, in the order of the levels', () => 
 test('keeps the better stars, also over two tabs', () => {
   const storage = memory()
   const [a, b] = [createProgressStore(storage, null), createProgressStore(storage, null)]
-  a.win(1, 3); b.win(1, 1); b.win(2, 2); a.start(3)
+  a.win(1, 3); b.win(1, 1); b.win(2, 2); a.setCurrent(3)
   expect(createProgressStore(storage, null).progress).toEqual({ best: { 1: 3, 2: 2 }, current: 3 })
 })
 
 test('a win leaves the level another tab started last', () => {
   const storage = memory()
   const [a, b] = [createProgressStore(storage, null), createProgressStore(storage, null)]
-  a.start(1); b.start(2); a.win(1, 2)
+  a.setCurrent(1); b.setCurrent(2); a.win(1, 2)
   expect(createProgressStore(storage, null).progress).toEqual({ best: { 1: 2 }, current: 2 })
+})
+
+test('shows what another tab has won and started since', () => {
+  const storage = memory()
+  const [a, b] = [createProgressStore(storage, null), createProgressStore(storage, null)]
+  a.setCurrent(1); a.win(1, 2)
+  b.win(1, 3); b.win(2, 1); b.setCurrent(3)
+  expect(a.progress).toEqual({ best: { 1: 3, 2: 1 }, current: 3 })
+})
+
+test('what could not be written yet counts on top of what is stored', () => {
+  const storage = memory()
+  const full = createProgressStore({ getItem: storage.getItem, setItem: deny }, null)
+  const other = createProgressStore(storage, null)
+  full.setCurrent(4); full.win(4, 1)
+  other.setCurrent(2); other.win(2, 3); other.win(4, 2)
+  expect(full.progress).toEqual({ best: { 2: 3, 4: 2 }, current: 4 })
+})
+
+test('storage that gets blocked later leaves what was read before', () => {
+  const storage = memory()
+  createProgressStore(storage, null).win(5, 3)
+  let isBlocked = false
+  const store = createProgressStore({ ...storage, getItem: (k) => isBlocked ? deny() : storage.getItem(k) }, null)
+  expect(store.progress.best).toEqual({ 5: 3 })
+  isBlocked = true
+  store.win(1, 2)
+  expect(store.progress.best).toEqual({ 1: 2, 5: 3 })
 })
 
 test('every tester code has its own progress', () => {
@@ -89,12 +118,11 @@ test('drops entries that are not stars', () => {
   expect(createProgressStore(storage, null).progress).toEqual({ best: { 1: 3 }, current: 2 })
 })
 
-const deny = () => { throw new Error('denied') }
 test.each([
   ['missing', null], ['blocked', { getItem: deny, setItem: deny }], ['full', { getItem: () => null, setItem: deny }],
 ])('%s storage still remembers until the page closes', (_name, storage) => {
   const store = createProgressStore(storage, null)
-  store.start(1); store.win(1, 3); store.win(1, 2); store.start(2)
+  store.setCurrent(1); store.win(1, 3); store.win(1, 2); store.setCurrent(2)
   expect(store.progress).toEqual({ best: { 1: 3 }, current: 2 })
 })
 
@@ -107,7 +135,7 @@ test.each(['getItem', 'setItem'] as const)('a failing %s loses nothing, here or 
     getItem: (k) => { guard('getItem'); return storage.getItem(k) },
     setItem: (k, v) => { guard('setItem'); storage.setItem(k, v) },
   }, null)
-  store.start(1); store.win(1, 3)
+  store.setCurrent(1); store.win(1, 3)
   expect(createProgressStore(storage, null).progress).toEqual({ best: { 5: 3 }, current: null })
 
   fails = false
