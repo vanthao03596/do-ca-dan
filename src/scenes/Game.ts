@@ -43,7 +43,9 @@ document.addEventListener('visibilitychange', () => {
 interface Press {
   carId: number
   downTime: number
-  /** Its preview came up, so it is no longer a tap, even if the end of the touch arrives late. */
+  /** When the game heard of it, on a busy phone well after `downTime`. */
+  seenAt: number
+  /** Its preview came up, so it is no longer a tap, even if its end arrives later still. */
   isHeld: boolean
 }
 
@@ -120,9 +122,9 @@ export class Game extends Phaser.Scene {
   /** Shows the preview once a press is long enough. It is drawn on the latest state, so animations end first. */
   update() {
     if (this.isAnimating) return
-    // Pointer times come from DOM events, which use the same clock.
+    // Counted from `seenAt`: the end of a touch arrives as late as its start, and a slow tap must not turn into a hold.
     const now = performance.now()
-    const due = [...this.presses].filter(([, press]) => !press.isHeld && now - press.downTime >= HOLD_MS)
+    const due = [...this.presses].filter(([, press]) => !press.isHeld && now - press.seenAt >= HOLD_MS)
     for (const [, press] of due) press.isHeld = true
     // Only one preview fits on screen: that of the finger that got there last.
     const last = due.at(-1)
@@ -140,7 +142,7 @@ export class Game extends Phaser.Scene {
     if (this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
     if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
-    this.presses.set(pointer.id, { carId, downTime: pointer.downTime, isHeld: false })
+    this.presses.set(pointer.id, { carId, downTime: pointer.downTime, seenAt: performance.now(), isHeld: false })
     this.board.setPressed(carId, true)
   }
 
