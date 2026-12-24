@@ -100,6 +100,8 @@ function playTopple(stage: Stage, { carId, path, toppled }: Outcome<'topple'>): 
   const contact = forward(car.dir, (path.length + 1 - BODY_SIZE) * layout.cell)
   const step = forward(car.dir, layout.cell)
 
+  // Like the car in `playExit`: `carAt` gives a tap to the lower car, here the one it hits.
+  view.setToTop()
   scene.tweens.add({
     targets: view, x: home.x + contact.x, y: home.y + contact.y, duration: RAM_MS, ease: 'Quad.easeIn',
     onComplete: () => {

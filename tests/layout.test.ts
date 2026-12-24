@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
+import { createState } from '../src/rules/level.ts'
 import { cellCenter, computeLayout, customerSpot, slotCenter, slotSize } from '../src/view/layout.ts'
+import { game } from './helpers.ts'
 
 test.each([[1120, 7, 7, 96], [1120, 7, 6, 96], [1120, 6, 6, 112], [1600, 7, 7, 99]])(
   'height %i, %i×%i grid: cell is %i, at least 44 points on a 360-point screen (G-02)',
@@ -7,6 +9,12 @@ test.each([[1120, 7, 7, 96], [1120, 7, 6, 96], [1120, 6, 6, 112], [1600, 7, 7, 9
     const layout = computeLayout(720, height, rows, cols)
     expect(layout.cell).toBe(cell)
     expect(layout.cell / 2).toBeGreaterThanOrEqual(44)
+  })
+
+test.each(game.levels.map((level) => [level.id, level] as const))(
+  'level %i: a cell is at least 44 points on a 360 × 560 screen (G-02)', (_id, level) => {
+    const { rows, cols } = createState(level, game.config)
+    expect(computeLayout(720, 1120, rows, cols).cell).toBeGreaterThanOrEqual(88)
   })
 
 test('stacks the four areas without overlap and centres the board', () => {
