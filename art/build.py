@@ -36,7 +36,7 @@ KEYS = {
 }
 DRAWN_FRAMES = [
     'icon-sound-on', 'icon-sound-off', 'icon-vibration-on', 'icon-vibration-off', 'icon-star-on', 'icon-star-off',
-    'hand', 'mark', 'mark-red', 'fence',
+    'hand', 'mark', 'mark-red', 'mark-red-small', 'fence',
 ]
 
 BIKE_COLORS = 'ABCD'
@@ -50,6 +50,8 @@ BADGE_CENTER = {'back': (24, 31), 'front': (24, 26), 'right': (14, 29), 'left': 
 # Colour-blind players tell the colours apart by the badge alone.
 BADGE_MIN_DIFFERENCE = 10
 BEAM_LENGTH = 8
+# The rows next to the lamp that are not checkered.
+BEAM_SOLID = 2
 TILT_DEGREES = 40
 # The bike tips over a point a quarter of its height above the ground.
 TILT_PIVOT = (24, 36)
@@ -232,7 +234,7 @@ def turn_pixel(pixel, degrees, pivot):
 
 
 def draw_beam(image, view, origin):
-    """A checkered headlight beam that widens away from the bike."""
+    """A headlight beam that widens away from the bike: solid next to the lamp, then checkered."""
     for i in range(BEAM_LENGTH):
         half = 2 + i // 2
         for j in range(-half, half + 1):
@@ -241,7 +243,7 @@ def draw_beam(image, view, origin):
                 'front': (24 + j, 44 + i), 'back': (24 + j, 6 - i),
             }[view]
             # Even pixels, the ones `checkered` keeps, so that a ghost has a beam too.
-            if (x + y) % 2 == 0:
+            if i < BEAM_SOLID or (x + y) % 2 == 0:
                 spot = (origin + x, origin + y)
                 if image.getpixel(spot) == CLEAR:
                     image.putpixel(spot, color_of('lamp', 1))

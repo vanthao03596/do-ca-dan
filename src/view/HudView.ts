@@ -1,9 +1,12 @@
 import Phaser from 'phaser'
-import type { Color, GameState } from '../rules/types.ts'
+import type { GameState } from '../rules/types.ts'
 import { BikeView } from './BikeView.ts'
+import { addText, blink, BOXES, COLORS, drawBox } from './draw.ts'
+import { ALERT_MARK_FRAME, customerFrame, FENCE_FRAME, iconFrame, SMALL_ALERT_MARK_FRAME } from './frames.ts'
+import type { IconName } from './frames.ts'
 import { CUSTOMER_WIDTH, customerSpot, SLOT_SIZE, slotCenter } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
-import { ALERT_COLOR, drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
+import { TEXT } from './messages.ts'
 
 export interface HudHandlers {
   /** `downTime` is when the finger went down. */
@@ -12,13 +15,26 @@ export interface HudHandlers {
   onExportLog: (() => void) | null
 }
 
-export const FONT = { fontFamily: 'Arial, sans-serif', color: '#ffffff', padding: { x: 1, y: 3 } }
-/** At least 44 points high on a phone; a touch area must not be smaller. */
-const BUTTON = { width: 86, height: 48, gap: 8 }
-const BAR_MARGIN = 12
+/** At least 44 high; a touch area must not be smaller. */
+const BUTTON = { width: 86, height: 44, gap: 8 }
+const PRESSED_DEPTH = 2
+const BAR_MARGIN = 10
+/** The dark line along the top of the bar, which `Backdrop` draws. */
+const BAR_EDGE = 2
+const LINE_HEIGHT = 18
 /** How far above the feet the middle of a customer is. */
 const CUSTOMER_MIDDLE = 20
-const DASHES_PER_SIDE = 5
+/** Customers behind the fence, and those further back from the fifth on. */
+const BEHIND_TINT = 0xc8c0b8
+const FAR_TINT = 0x9a9298
+const FIRST_FAR = 4
+const BOB_MS = 400
+/** Below the faces of the customers behind it, above the feet of those in front. */
+const FENCE = { top: 28, height: 20 }
+const DASH = { length: 3, thickness: 2 }
+const LAST_SLOT_BLINK_MS = 400
+const FLASHES = 3
+const FLASH_MS = 100
 
 /** Everything around the yard: customers, waiting slots and the bottom bar. */
 export class HudView {
@@ -27,8 +43,8 @@ export class HudView {
   /** From right to left. Never drawn again: a finger can be down on one while the rest is. */
   private readonly buttons: Phaser.GameObjects.Container[]
   private slotCars: (BikeView | undefined)[] = []
-  private customers: Phaser.GameObjects.Container[] = []
-  private topplesText!: Phaser.GameObjects.Text
+  private customers: Phaser.GameObjects.Image[] = []
+  private topplesText!: Phaser.GameObjects.BitmapText
   private state!: GameState
   private layout!: Layout
   private levelNumber = 1
@@ -36,8 +52,10 @@ export class HudView {
   constructor(scene: Phaser.Scene, handlers: HudHandlers) {
     this.scene = scene
     this.root = scene.add.container()
-    this.buttons = [createButton(scene, 'Chơi lại', BUTTON, handlers.onRestart)]
-    if (handlers.onExportLog) this.buttons.push(createButton(scene, 'Xuất log', BUTTON, handlers.onExportLog))
+    this.buttons = [createButton(scene, TEXT.restart, BUTTON, handlers.onRestart)]
+    if (handlers.onExportLog) {
+      this.buttons.push(createButton(scene, TEXT.exportLog, BUTTON, handlers.onExportLog, false))
+    }
   }
 
   /** Throws away everything drawn or moving and draws `state` again. Keeps the level number if none is given. */
@@ -58,47 +76,50 @@ export class HudView {
   }
 
   /** Undefined for customers too far back to be drawn. */
-  customer(index: number): Phaser.GameObjects.Container | undefined {
+  customer(index: number): Phaser.GameObjects.Image | undefined {
     return this.customers[index]
   }
 
   /** Points at the counter when a topple fails because none are left. Lasts until it ends or the next `render`. */
   flashTopples(): void {
-    this.topplesText.setColor('#ff5a5a')
-    this.scene.tweens.add({
-      targets: this.topplesText, alpha: 0.2, duration: 90, yoyo: true, repeat: 2,
-      onComplete: () => this.topplesText.setColor(FONT.color),
-    })
+    const text = this.topplesText.setTint(COLORS.alert)
+    blink(this.scene, text, FLASHES, FLASH_MS, () => text.setTint(COLORS.cream))
   }
 
-  /** Outlines the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
+  /** Marks the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
   highlightSlots(): void {
-    const { slots, pickable } = this.state
-    const marks = this.scene.add.graphics().lineStyle(3, ALERT_COLOR)
-    slots.forEach((_, slot) => {
+    const { slots, queue, pickable } = this.state
+    this.root.add(slots.map((_, slot) => {
       const { x, y } = slotCenter(this.layout, slot, slots.length)
-      marks.strokeRect(x - SLOT_SIZE / 2, y - SLOT_SIZE / 2, SLOT_SIZE, SLOT_SIZE)
-    })
-    for (const { x, y } of this.customers.slice(0, pickable)) marks.strokeCircle(x, y, CUSTOMER_WIDTH / 2 + 1)
-    this.root.add(marks)
+      return this.scene.add.image(x, y, 'sprites', ALERT_MARK_FRAME)
+    }))
+    this.root.add(queue.slice(0, pickable).map((_, index) => {
+      const { x, y } = customerSpot(this.layout, index, pickable)
+      return this.scene.add.image(x, y - CUSTOMER_MIDDLE, 'sprites', SMALL_ALERT_MARK_FRAME)
+    }))
   }
 
+  /** The fence stands between the customers who can be picked up and the others. */
   private renderCustomers({ queue, pickable }: GameState, layout: Layout): void {
     const right = layout.queue.x + layout.queue.width
     this.customers = []
     for (const [index, color] of queue.entries()) {
       const { x, y, isFront } = customerSpot(layout, index, pickable)
       if (x + CUSTOMER_WIDTH / 2 > right) break
-      this.customers.push(this.createCustomer(color, x, y - CUSTOMER_MIDDLE).setAlpha(isFront ? 1 : 0.7))
+      const customer = this.scene.add.image(x, y, 'sprites', customerFrame(color, 'stand')).setOrigin(0.5, 1)
+      this.customers.push(customer)
+      if (isFront) {
+        this.scene.tweens.add({
+          targets: customer, y: y - 1, duration: BOB_MS, delay: index * BOB_MS / 2, yoyo: true, repeat: -1,
+        })
+      } else {
+        customer.setTint(index < FIRST_FAR ? BEHIND_TINT : FAR_TINT)
+      }
     }
-    this.root.add(this.customers)
-  }
-
-  private createCustomer(color: Color, x: number, y: number): Phaser.GameObjects.Container {
-    const g = this.scene.add.graphics()
-    g.fillStyle(PALETTE[color].fill).fillCircle(0, 0, CUSTOMER_WIDTH / 2)
-    drawSymbol(g, color, 0, 0, CUSTOMER_WIDTH * 0.42)
-    return this.scene.add.container(x, y, g)
+    const fence = this.scene.add.tileSprite(
+      0, layout.queue.y + FENCE.top, this.scene.scale.width, FENCE.height, 'sprites', FENCE_FRAME,
+    ).setOrigin(0)
+    this.root.add([...this.customers.slice(pickable), fence, ...this.customers.slice(0, pickable)])
   }
 
   private renderSlots({ slots }: GameState, layout: Layout): void {
@@ -106,9 +127,9 @@ export class HudView {
 
     this.slotCars = slots.map((car, slot) => {
       const { x, y } = slotCenter(layout, slot, slots.length)
-      const ground = this.scene.add.graphics({ x, y })
-      ground.fillStyle(YARD_COLOR).fillRect(-SLOT_SIZE / 2, -SLOT_SIZE / 2, SLOT_SIZE, SLOT_SIZE)
-      this.root.add(ground)
+      const frame = this.scene.add.graphics()
+      drawDashedFrame(frame, x - SLOT_SIZE / 2, y - SLOT_SIZE / 2)
+      this.root.add(frame)
 
       if (car) {
         // Its direction, like its row and column, is still that of the yard. Here every bike faces its way out.
@@ -117,26 +138,16 @@ export class HudView {
         return view
       }
 
-      const outline = this.scene.add.graphics({ x, y })
-      strokeDashedSquare(outline, SLOT_SIZE)
-      this.root.add(outline)
-      if (isLastFree) {
-        this.scene.tweens.add({
-          targets: outline, alpha: 0.15, duration: 400, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
-        })
-      }
+      if (isLastFree) blink(this.scene, frame, -1, LAST_SLOT_BLINK_MS)
       return undefined
     })
   }
 
   private renderBar({ topplesLeft }: GameState, bar: Rect, levelNumber: number): void {
     const left = bar.x + BAR_MARGIN
-    const middle = bar.y + bar.height / 2
-    this.topplesText = this.scene.add.text(left, middle, `Lượt đổ: ${topplesLeft}`, { ...FONT, fontSize: 18 })
-    this.root.add([
-      this.scene.add.text(left, middle, `Màn ${levelNumber}`, { ...FONT, fontSize: 16 }).setOrigin(0, 1),
-      this.topplesText.setOrigin(0, 0),
-    ])
+    const middle = bar.y + (BAR_EDGE + bar.height) / 2
+    this.topplesText = addText(this.scene, left, middle, TEXT.topples(topplesLeft))
+    this.root.add([addText(this.scene, left, middle - LINE_HEIGHT, TEXT.level(levelNumber)), this.topplesText])
 
     const { width, gap } = BUTTON
     const right = bar.x + bar.width - BAR_MARGIN - width / 2
@@ -144,37 +155,72 @@ export class HudView {
   }
 }
 
-/** A button centred on its own position; the whole face takes the touch. `onTap` gets the time the finger went down. */
+/**
+ * A button centred on its own position; the whole face takes the touch. `onTap` gets the time the finger went down.
+ * One that is not the main button of its row gets a calmer face.
+ */
 export function createButton(
-  scene: Phaser.Scene, label: string, { width, height }: { width: number; height: number },
-  onTap: (downTime: number) => void,
+  scene: Phaser.Scene, face: string | { icon: IconName }, { width, height }: { width: number; height: number },
+  onTap: (downTime: number) => void, isMain = true,
 ): Phaser.GameObjects.Container {
-  const face = scene.add.rectangle(0, 0, width, height, 0x4b5563).setRounded(8).setInteractive()
-  const text = scene.add.text(0, 0, label, { ...FONT, fontSize: 16 }).setOrigin(0.5)
+  const box = scene.add.graphics()
+  // Centred on the lit part of the face: the box is thicker at the bottom.
+  const label = typeof face === 'string'
+    ? addText(scene, 0, -1, face, { color: COLORS.line }).setOrigin(0.5)
+    : scene.add.image(0, -1, 'sprites', iconFrame(face.icon))
+  const labelY = label.y
+  const touch = scene.add.zone(0, 0, width, height).setInteractive()
+
+  /** The top sinks and the bottom stays, so a pressed button never leaves its place. */
+  const draw = (isPressed: boolean) => {
+    const depth = isPressed ? PRESSED_DEPTH : 0
+    drawBox(
+      box.clear(), { x: -width / 2, y: -height / 2 + depth, width, height: height - depth },
+      isMain ? BOXES.button : BOXES.quietButton,
+    )
+    label.y = labelY + depth
+  }
+  draw(false)
 
   // By pointer id, when each finger last went down on this button.
   const downTimes = new Map<number, number>()
-  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, ({ id, downTime }: Phaser.Input.Pointer) => {
+  /** The pointers that hold it down now. Only for the look. */
+  const holding = new Set<number>()
+  const release = ({ id }: Phaser.Input.Pointer) => {
+    holding.delete(id)
+    draw(holding.size > 0)
+  }
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, ({ id, downTime }: Phaser.Input.Pointer) => {
     downTimes.set(id, downTime)
+    holding.add(id)
+    draw(true)
   })
-  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, ({ id, downTime, wasCanceled }: Phaser.Input.Pointer) => {
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, release)
+  touch.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
+    const { id, downTime, wasCanceled } = pointer
+    release(pointer)
     // A finger that slid here from a car is not a tap on the button, nor is a touch the system took away.
     if (downTimes.get(id) === downTime && !wasCanceled) onTap(downTime)
   })
-  return scene.add.container(0, 0, [face, text])
+
+  // The end of a touch may never arrive once the page is hidden.
+  const releaseAll = () => {
+    holding.clear()
+    draw(false)
+  }
+  scene.game.events.on(Phaser.Core.Events.HIDDEN, releaseAll)
+  touch.once(Phaser.GameObjects.Events.DESTROY, () => scene.game.events.off(Phaser.Core.Events.HIDDEN, releaseAll))
+  return scene.add.container(0, 0, [box, label, touch])
 }
 
-/** Dashes start and end at the corners, so the corners stay closed. */
-function strokeDashedSquare(g: Phaser.GameObjects.Graphics, size: number): void {
-  const half = size / 2
-  const dash = size / (2 * DASHES_PER_SIDE - 1)
-  g.lineStyle(2, 0x9ca3af)
-  for (let i = 0; i < DASHES_PER_SIDE; i++) {
-    const from = -half + 2 * i * dash
-    const to = from + dash
-    g.lineBetween(from, -half, to, -half)
-    g.lineBetween(from, half, to, half)
-    g.lineBetween(-half, from, -half, to)
-    g.lineBetween(half, from, half, to)
+/** The frame of a waiting slot. All four corners are closed. */
+function drawDashedFrame(g: Phaser.GameObjects.Graphics, left: number, top: number): void {
+  const { length, thickness } = DASH
+  const far = SLOT_SIZE - thickness
+  g.fillStyle(COLORS.cream)
+  for (let start = 0; start < SLOT_SIZE; start += 2 * length) {
+    g.fillRect(left + start, top, length, thickness).fillRect(left + start, top + far, length, thickness)
+    g.fillRect(left, top + start, thickness, length).fillRect(left + far, top + start, thickness, length)
   }
+  g.fillRect(left + far, top + far, thickness, thickness)
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import atlas from '../src/assets/sprites.json'
-import { allFrames, bikeFrame, obstacleFrame } from '../src/view/frames.ts'
+import { allFrames, bikeFrame, obstacleFrame, SMALL_ALERT_MARK_FRAME } from '../src/view/frames.ts'
 
 test('names bike frames by colour, view and fall', () => {
   expect(bikeFrame('A', '^')).toBe('bike-A-back')
@@ -19,4 +19,9 @@ test('an obstacle keeps its look, and the shipped levels show all three', () => 
 
 test('every frame the code can ask for is in the atlas', () => {
   expect(allFrames().filter((name) => !(name in atlas.frames))).toEqual([])
+})
+
+test('the small alert mark goes around one customer without touching the next', () => {
+  expect(allFrames()).toContain(SMALL_ALERT_MARK_FRAME)
+  expect(atlas.frames[SMALL_ALERT_MARK_FRAME].frame).toMatchObject({ w: 28, h: 44 })
 })

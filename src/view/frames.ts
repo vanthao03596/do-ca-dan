@@ -7,6 +7,8 @@ export const HAND_FRAME = 'hand'
 /** The four corners of a 48 × 48 cell. */
 export const MARK_FRAME = 'mark'
 export const ALERT_MARK_FRAME = 'mark-red'
+/** The same for one customer, 28 × 44, so that it leaves the next one free. */
+export const SMALL_ALERT_MARK_FRAME = 'mark-red-small'
 /** A 24 × 20 piece of iron railing that repeats sideways. */
 export const FENCE_FRAME = 'fence'
 export const REACTION_FRAMES = ['guard-headache', 'guard-jump', 'guard-cry'] as const
@@ -52,7 +54,7 @@ export function allFrames(): string[] {
   const obstacles = OBSTACLES.map((_, col) => obstacleFrame({ row: 0, col }))
   return [
     ...new Set(bikes), ...customers, ...REACTION_FRAMES, ...obstacles, ...ICONS.map(iconFrame),
-    HAND_FRAME, MARK_FRAME, ALERT_MARK_FRAME, FENCE_FRAME,
+    HAND_FRAME, MARK_FRAME, ALERT_MARK_FRAME, SMALL_ALERT_MARK_FRAME, FENCE_FRAME,
   ]
 }
 

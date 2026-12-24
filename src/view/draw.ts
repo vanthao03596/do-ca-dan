@@ -9,11 +9,20 @@ export const COLORS = {
   yardDark: toNumber(palette.yard[0]),
   yard: toNumber(palette.yard[1]),
   road: toNumber(palette.road[0]),
-  kerb: toNumber(palette.cream[0]),
+  kerb: toNumber(palette.yard[2]),
   kerbShade: toNumber(palette.metal[0]),
   bar: toNumber(palette.bar[0]),
   alert: toNumber(palette.alert[0]),
 }
+
+export interface BoxColors { fill: number; light: number; line: number }
+
+export const BOXES = {
+  panel: { fill: COLORS.bar, light: COLORS.road, line: COLORS.line },
+  button: { fill: toNumber(palette.B[1]), light: toNumber(palette.B[2]), line: COLORS.line },
+  /** For a button that must not draw the eye first. */
+  quietButton: { fill: COLORS.yard, light: COLORS.cream, line: COLORS.line },
+} satisfies Record<string, BoxColors>
 
 /** Bitmap text at the only size its font has, so that it stays on the pixel grid. */
 export function addText(
@@ -26,7 +35,7 @@ export function addText(
 /** A box with stepped corners, light along the top and a thick lower edge. */
 export function drawBox(
   g: Phaser.GameObjects.Graphics, { x, y, width, height }: Rect,
-  { fill, light, line }: { fill: number; light: number; line: number },
+  { fill, light, line }: BoxColors,
 ): void {
   g.fillStyle(line)
   g.fillRect(x + 2, y, width - 4, height)

@@ -240,7 +240,7 @@ export class Game extends Phaser.Scene {
     this.showResult()
   }
 
-  /** The panel stays clear of whatever caused the loss, which gets a red outline. */
+  /** The panel stays clear of whatever caused the loss, which gets red corners. */
   private showResult(): void {
     const { status, stars } = this.session
     if (status.kind === 'playing') return
@@ -249,7 +249,7 @@ export class Game extends Phaser.Scene {
     const slotsBottom = slots.y + slots.height
     const top = { ...slots, y: 0, height: slotsBottom }
     const yard = { ...slots, y: slotsBottom, height: bar.y - slotsBottom }
-    const restart = { label: 'Chơi lại', onTap: () => this.restart() }
+    const restart = { label: TEXT.restart, onTap: () => this.restart() }
 
     if (status.kind === 'lost') {
       // Only the deferred work knows whether there is a move to go back to.
@@ -259,7 +259,7 @@ export class Game extends Phaser.Scene {
       else this.hud.highlightSlots()
       this.overlay.show({
         area: isStuck ? top : yard,
-        title: 'Thua rồi',
+        title: TEXT.lost,
         detail: lossMessage(status.reason, config),
         buttons: this.session.canRewind
           ? [{ label: TEXT.undo, onTap: () => this.rewind() }, restart]
@@ -271,11 +271,11 @@ export class Game extends Phaser.Scene {
     const isLastLevel = this.levelIndex === levels.length - 1
     this.overlay.show({
       area: yard,
-      title: isLastLevel ? 'Hết màn rồi!' : `Qua màn ${levels[this.levelIndex].id}`,
-      detail: '★'.repeat(stars ?? 0).padEnd(3, '☆'),
+      title: isLastLevel ? TEXT.lastWon : TEXT.won(levels[this.levelIndex].id),
+      stars: stars ?? undefined,
       buttons: isLastLevel
-        ? [{ label: 'Chơi lại từ màn 1', onTap: () => this.startLevel(0, 1) }]
-        : [{ label: 'Màn tiếp', onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
+        ? [{ label: TEXT.fromFirst, onTap: () => this.startLevel(0, 1) }]
+        : [{ label: TEXT.next, onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
     })
   }
 
