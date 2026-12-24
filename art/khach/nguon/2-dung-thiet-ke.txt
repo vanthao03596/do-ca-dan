@@ -1,0 +1,23 @@
+Create exactly ONE square image (1024x1024).
+
+Three images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: small chibi people of a pixel-art game, enlarged. Take from it only the manner: the cute compact proportions with a very big head on a short body, the simple face with two dark block eyes and a little blush, the small simple hands and shoes, the way few pixels tell everything. Do NOT copy any character or object from it. The subject below is a different, original design.
+
+The THIRD image is exactly the person to draw: the same face, clothes, sandals, wave, colours and helmet type. Draw this same person again with THE CHANGES listed at the end.
+
+Draw ONE cheerful young Vietnamese customer waiting to pick up a scooter, standing, seen straight from the front, looking at the viewer. Chibi: the head with its helmet is more than half of the whole height, the body is short and chubby. The figure is slim as a whole: a little more than half as wide as it is tall, and nothing sticks out sideways beyond the helmet by more than one block.
+
+The most important part is a real motor-scooter crash helmet, open-face, worn snugly on the head. It must read as a helmet at once and never as a mushroom, a cap or a wig: a hard smooth shell that is only a little wider than the face, with nearly straight sides that come down past the ears to the jaw and frame the face on the left and on the right, and a short dark brown chin strap that runs from both sides under the chin. The shell does not flare out, and has no brim. It is bright cobalt blue with a lighter blue highlight and a darker blue at the lower sides, exactly the blues of the scooter in the FIRST image, and hides all the hair. In the middle of its forehead is one plain, perfectly round, cream-white disc, completely blank, a little more than half as wide as the helmet, with blue visible above it, below it and on both sides. No visor, no goggles, no stripes.
+
+Under the helmet the open face: warm light-brown skin, two simple dark eyes, a small happy open smile. A plain white short-sleeved T-shirt, dark brown long trousers, simple brown sandals. One arm (at the right side of the picture) is raised in a friendly wave with the open hand close beside the cheek, the other arm hangs down close to the body. The arms stay close, so the figure is narrow. Only the helmet is blue: nothing else on the figure is blue.
+
+THE CHANGES against the THIRD image: the dome of the helmet above the face is clearly taller, so that from its top to the lower edge at the forehead it takes two fifths of the whole height of the figure; the cream-white disc is larger, a perfect circle half as wide as the whole helmet, and still has one or two blocks of blue above it and below it; the sides of the helmet come straight down to the jaw, and the dark brown chin strap is visible as a clear band on both cheeks and under the chin. The body becomes a little shorter to make room.
+
+Draw it ONCE, large and centred, filling about four fifths of the picture's height, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole figure is only about 38 blocks tall and 21 blocks wide. Each colour has two or three flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.

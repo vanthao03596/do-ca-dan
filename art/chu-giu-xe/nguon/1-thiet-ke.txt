@@ -1,0 +1,17 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match exactly: the size of the pixels, the outline ONE pixel block thick in the same very dark warm brown (#43130f), never black, the same few flat tones per colour, the same clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: small chibi people of a pixel-art game, enlarged. Take from it only the manner: the cute compact proportions with a very big head on a short body, the simple face with two dark block eyes and a little blush, the small simple hands and shoes, the way few pixels tell everything. Do NOT copy any character or object from it. The subject below is a different, original design.
+
+Draw ONE middle-aged Vietnamese man, the good-natured guard of a scooter parking yard, standing upright and relaxed, seen straight from the front, looking at the viewer, both arms hanging at his sides. Chibi: the big head is almost half of the whole height, the body is short with a small round belly.
+
+He is likeable, warm and funny, drawn with affection, not a caricature: a round friendly face with warm tan skin, short neat black-brown hair with a slightly high forehead and a little grey at the temples, thick kind eyebrows, two simple dark eyes, a small neat moustache, slightly rosy cheeks. He wears a plain white sleeveless tank top with bare arms and shoulders, plain loose knee-length dark green shorts, and simple brown rubber flip-flop sandals. Nothing in his hands, no hat, no glasses, no whistle, no blue anywhere on him.
+
+Draw it ONCE, large and centred, filling about four fifths of the picture's height, with empty margin on every side.
+
+It is real pixel art: the figure is built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. The whole figure is only about 37 blocks tall and 20 blocks wide. Each colour has two or three flat tones, light from above. No dithering, no gradients, no soft edges, no detail smaller than one block.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside the figure, also in gaps between its parts, and there is no magenta or pink-purple on the figure. The figure ends in a crisp, closed dark outline against the background, with no soft halo. No shadow, no floor, no glow, no text, no letters, no logo, no brand, no frame. Nothing else is in the picture.

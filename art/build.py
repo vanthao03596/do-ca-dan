@@ -36,7 +36,7 @@ KEYS = {
 }
 DRAWN_FRAMES = [
     'icon-sound-on', 'icon-sound-off', 'icon-vibration-on', 'icon-vibration-off', 'icon-star-on', 'icon-star-off',
-    'hand', 'mark', 'mark-red',
+    'hand', 'mark', 'mark-red', 'fence',
 ]
 
 BIKE_COLORS = 'ABCD'
@@ -53,6 +53,24 @@ BEAM_LENGTH = 8
 TILT_DEGREES = 40
 # The bike tips over a point a quarter of its height above the ground.
 TILT_PIVOT = (24, 36)
+
+CUSTOMER_GROUPS = ['line', 'A', 'white', 'skin', 'seat', 'tail', 'tyre']
+CUSTOMER_FILES = {'stand': ('khach-dung', (24, 40)), 'sit': ('khach-ngoi', (24, 32))}
+# The centre of the white disc on the helmet.
+HELMET_BADGE_CENTER = {'stand': (12, 10), 'sit': (9, 10)}
+# Where the sitting customer goes on the 48 × 48 bike that faces right.
+RIDER_OFFSET = (10, -6)
+
+GUARD_GROUPS = ['line', 'metal', 'white', 'skin', 'seat', 'tail', 'tyre', 'leaf']
+GUARD_FILES = {'guard-headache': 'om-dau', 'guard-jump': 'nhay-dung', 'guard-cry': 'ngoi-khoc'}
+GUARD_SIZE = (24, 40)
+
+OBSTACLE_SIZE = (48, 48)
+OBSTACLES = {
+    'obstacle-cart': ('xe-nuoc-mia', ['line', 'cream', 'metal', 'seat', 'tail', 'lamp', 'tyre', 'fur', 'leaf']),
+    'obstacle-dog': ('cho-ngu', ['line', 'cream', 'fur']),
+    'obstacle-stump': ('goc-cay', ['line', 'cream', 'seat', 'skin', 'wood', 'leaf']),
+}
 
 ATLAS_WIDTH = 1024
 ATLAS_MAX = 2048
@@ -133,6 +151,13 @@ def check_badges(badges):
             sys.exit(f'badge-{a} and badge-{b} differ by {different} pixels, at least {BADGE_MIN_DIFFERENCE} are needed')
 
 
+def read_picture(path, size, groups):
+    image = Image.open(ART / f'{path}.png').convert('RGBA')
+    if image.size != size:
+        sys.exit(f'{path}.png is {image.size}, it must be {size}')
+    return snap_to_palette(image, groups)
+
+
 def read_drawing(name):
     rows = (ART / 'pixels' / f'{name}.txt').read_text().split()
     if len({len(row) for row in rows}) != 1:
@@ -150,11 +175,9 @@ def read_drawing(name):
 
 # --- Bikes ---
 
-def bike_frames():
-    badges = {color: read_drawing(f'badge-{color}') for color in BIKE_COLORS}
-    check_badges(badges)
+def bike_frames(badges):
     blue = {
-        view: snap_to_palette(Image.open(ART / 'xe' / f'{file}.png').convert('RGBA'), BIKE_GROUPS)
+        view: read_picture(f'xe/{file}', (BIKE_SIZE, BIKE_SIZE), BIKE_GROUPS)
         for view, file in BIKE_FILES.items()
     }
     frames = {}
@@ -176,9 +199,7 @@ def bike_poses(name, bike, view, badge):
     disc = (origin + BADGE_CENTER[view][0], origin + BADGE_CENTER[view][1])
 
     def frame(suffix, image, center):
-        image = image.copy()
-        image.alpha_composite(badge, (center[0] - badge.width // 2, center[1] - badge.height // 2))
-        return name + suffix, crop_to_frame(image, box, name + suffix)
+        return name + suffix, crop_to_frame(with_badge(image, badge, center), box, name + suffix)
 
     lit = canvas.copy()
     draw_beam(lit, view, origin)
@@ -195,6 +216,12 @@ def bike_poses(name, bike, view, badge):
         tilt, lie = sign * TILT_DEGREES, sign * 90
         yield frame(f'-tilt-{side}', rotate_enlarged(big, tilt, pivot), turn_pixel(disc, tilt, pivot))
         yield frame(f'-lie-{side}', canvas.rotate(lie), turn_pixel(disc, lie, middle))
+
+
+def with_badge(image, badge, center):
+    image = image.copy()
+    image.alpha_composite(badge, (center[0] - badge.width // 2, center[1] - badge.height // 2))
+    return image
 
 
 def turn_pixel(pixel, degrees, pivot):
@@ -264,6 +291,25 @@ def scale2x(image):
     return result
 
 
+# --- People and obstacles ---
+
+def customer_frames(badges):
+    """The helmet has the bike's colour and badge. Nothing else on a customer may use the blue ramp."""
+    blue = {pose: read_picture(f'khach/{file}', size, CUSTOMER_GROUPS) for pose, (file, size) in CUSTOMER_FILES.items()}
+    return {
+        f'customer-{color}-{pose}': with_badge(swap_ramp(image, 'A', color), badges[color], HELMET_BADGE_CENTER[pose])
+        for color in BIKE_COLORS for pose, image in blue.items()
+    }
+
+
+def guard_frames():
+    return {name: read_picture(f'chu-giu-xe/{file}', GUARD_SIZE, GUARD_GROUPS) for name, file in GUARD_FILES.items()}
+
+
+def obstacle_frames():
+    return {name: read_picture(f'vat-can/{file}', OBSTACLE_SIZE, groups) for name, (file, groups) in OBSTACLES.items()}
+
+
 # --- Atlas ---
 
 def pack(frames, width):
@@ -298,8 +344,17 @@ def write_atlas(frames):
     (ASSETS / 'sprites.json').write_text(json.dumps(data, indent=1) + '\n')
 
 
+def rider_on_bike(frames, color):
+    """Only for the preview: the game draws the bike and its customer as two sprites."""
+    image = Image.new('RGBA', (BIKE_FRAME, BIKE_FRAME))
+    image.alpha_composite(frames[f'bike-{color}-right'])
+    image.alpha_composite(frames[f'customer-{color}-sit'], tuple(BIKE_INSET + offset for offset in RIDER_OFFSET))
+    return image
+
+
 def write_preview(frames):
-    sheet, _ = pack(frames, PREVIEW_WIDTH)
+    riders = {f'rider-{color}': rider_on_bike(frames, color) for color in BIKE_COLORS}
+    sheet, _ = pack(frames | riders, PREVIEW_WIDTH)
     ground = Image.new('RGBA', sheet.size, color_of('yard', 1))
     ground.alpha_composite(sheet)
     size = (sheet.width * PREVIEW_SCALE, sheet.height * PREVIEW_SCALE)
@@ -358,7 +413,12 @@ def write_font(name, bold):
 def main():
     if not FONT_FILE.exists():
         sys.exit(f'Missing {FONT_FILE}\nDownload it from {FONT_URL}')
-    frames = bike_frames() | {name: read_drawing(name) for name in DRAWN_FRAMES}
+    badges = {color: read_drawing(f'badge-{color}') for color in BIKE_COLORS}
+    check_badges(badges)
+    frames = (
+        bike_frames(badges) | customer_frames(badges) | guard_frames() | obstacle_frames()
+        | {name: read_drawing(name) for name in DRAWN_FRAMES}
+    )
     pavement = read_drawing('pavement')
     for name, image in {**frames, 'pavement': pavement}.items():
         check_frame(name, image)

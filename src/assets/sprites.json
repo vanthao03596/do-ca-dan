@@ -576,76 +576,196 @@
     "h": 64
    }
   },
-  "icon-sound-on": {
+  "customer-A-stand": {
    "frame": {
     "x": 781,
     "y": 261,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "customer-A-sit": {
+   "frame": {
+    "x": 806,
+    "y": 261,
+    "w": 24,
+    "h": 32
+   }
+  },
+  "customer-B-stand": {
+   "frame": {
+    "x": 831,
+    "y": 261,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "customer-B-sit": {
+   "frame": {
+    "x": 856,
+    "y": 261,
+    "w": 24,
+    "h": 32
+   }
+  },
+  "customer-C-stand": {
+   "frame": {
+    "x": 881,
+    "y": 261,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "customer-C-sit": {
+   "frame": {
+    "x": 906,
+    "y": 261,
+    "w": 24,
+    "h": 32
+   }
+  },
+  "customer-D-stand": {
+   "frame": {
+    "x": 931,
+    "y": 261,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "customer-D-sit": {
+   "frame": {
+    "x": 956,
+    "y": 261,
+    "w": 24,
+    "h": 32
+   }
+  },
+  "guard-headache": {
+   "frame": {
+    "x": 981,
+    "y": 261,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "guard-jump": {
+   "frame": {
+    "x": 1,
+    "y": 326,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "guard-cry": {
+   "frame": {
+    "x": 26,
+    "y": 326,
+    "w": 24,
+    "h": 40
+   }
+  },
+  "obstacle-cart": {
+   "frame": {
+    "x": 51,
+    "y": 326,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "obstacle-dog": {
+   "frame": {
+    "x": 100,
+    "y": 326,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "obstacle-stump": {
+   "frame": {
+    "x": 149,
+    "y": 326,
+    "w": 48,
+    "h": 48
+   }
+  },
+  "icon-sound-on": {
+   "frame": {
+    "x": 198,
+    "y": 326,
     "w": 24,
     "h": 24
    }
   },
   "icon-sound-off": {
    "frame": {
-    "x": 806,
-    "y": 261,
+    "x": 223,
+    "y": 326,
     "w": 24,
     "h": 24
    }
   },
   "icon-vibration-on": {
    "frame": {
-    "x": 831,
-    "y": 261,
+    "x": 248,
+    "y": 326,
     "w": 24,
     "h": 24
    }
   },
   "icon-vibration-off": {
    "frame": {
-    "x": 856,
-    "y": 261,
+    "x": 273,
+    "y": 326,
     "w": 24,
     "h": 24
    }
   },
   "icon-star-on": {
    "frame": {
-    "x": 881,
-    "y": 261,
+    "x": 298,
+    "y": 326,
     "w": 24,
     "h": 24
    }
   },
   "icon-star-off": {
    "frame": {
-    "x": 906,
-    "y": 261,
+    "x": 323,
+    "y": 326,
     "w": 24,
     "h": 24
    }
   },
   "hand": {
    "frame": {
-    "x": 931,
-    "y": 261,
+    "x": 348,
+    "y": 326,
     "w": 20,
     "h": 24
    }
   },
   "mark": {
    "frame": {
-    "x": 952,
-    "y": 261,
+    "x": 369,
+    "y": 326,
     "w": 48,
     "h": 48
    }
   },
   "mark-red": {
    "frame": {
-    "x": 1,
+    "x": 418,
     "y": 326,
     "w": 48,
     "h": 48
+   }
+  },
+  "fence": {
+   "frame": {
+    "x": 467,
+    "y": 326,
+    "w": 24,
+    "h": 20
    }
   }
  },
