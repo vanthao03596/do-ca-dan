@@ -309,6 +309,12 @@ test('deferred help events report the situation when each was logged', () => {
   expect(events.slice(-3).map((e) => e.type)).toEqual(['lose', 'help', 'restart'])
 })
 
+test('logs which level the player picked', () => {
+  const { session, events } = play(1, [])
+  session.logPick(7)
+  expect(last(events)).toEqual({ type: 'pick', level: 1, attempt: 1, to: 7 })
+})
+
 test('measures the time to the winning tap, not to the deferred work', () => {
   const queue: (() => void)[] = []
   const events: GameEvent[] = []

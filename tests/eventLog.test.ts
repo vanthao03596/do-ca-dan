@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { createEventLog } from '../src/session/eventLog.ts'
+import { createEventLog, MAX_RECORDS } from '../src/session/eventLog.ts'
 import type { GameEvent } from '../src/session/GameSession.ts'
 
 const event: GameEvent = { type: 'level_start', level: 1, attempt: 1 }
@@ -104,4 +104,36 @@ test('without storage, every record stays in memory', () => {
   log.append(event)
   log.append(event)
   expect(JSON.parse(log.toJson())).toHaveLength(2)
+})
+
+test('keeps only the latest records', () => {
+  expect(MAX_RECORDS).toBe(4_000)
+  const old = Array.from({ length: MAX_RECORDS }, (_, at) => ({ at }))
+  const storage = memory(JSON.stringify(old))
+  createEventLog(storage, from('s'), () => 9_999).append(event)
+  const records = JSON.parse(storage.getItem()!) as { at: number }[]
+  expect(records).toHaveLength(MAX_RECORDS)
+  expect(records[0].at).toBe(1)
+  expect(records.at(-1)).toMatchObject({ at: 9_999, session: 's' })
+})
+
+test('records that could not be written count as the newest', () => {
+  const storage = memory(JSON.stringify(Array.from({ length: MAX_RECORDS }, () => ({ at: 0 }))))
+  let full = true
+  const flaky = {
+    getItem: storage.getItem,
+    setItem: (k: string, v: string) => {
+      if (full) throw new Error('quota')
+      storage.setItem(k, v)
+    },
+  }
+  let time = 0
+  const log = createEventLog(flaky, from('s'), () => ++time)
+  log.append(event)
+  expect(JSON.parse(log.toJson())).toHaveLength(MAX_RECORDS + 1)
+  full = false
+  log.append(event)
+  const records = JSON.parse(storage.getItem()!) as { at: number }[]
+  expect(records).toHaveLength(MAX_RECORDS)
+  expect(records.slice(-3).map(({ at }) => at)).toEqual([0, 1, 2])
 })

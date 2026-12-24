@@ -1,12 +1,12 @@
-export interface StartParams { levelIndex: number; showLog: boolean; player: string | null }
+export interface StartParams { levelIndex: number | null; showLog: boolean; player: string | null }
 
-/** Reads `?level=N` (from 1), `?log=1` and `?player=CODE`. A level that does not exist falls back to the first. */
+/** Reads `?level=N` (from 1), `?log=1` and `?player=CODE`. `levelIndex` is null without a level that exists. */
 export function parseStartParams(search: string, levelCount: number): StartParams {
   const params = new URLSearchParams(search)
   const level = Number(params.get('level'))
   const exists = Number.isInteger(level) && level >= 1 && level <= levelCount
   return {
-    levelIndex: exists ? level - 1 : 0,
+    levelIndex: exists ? level - 1 : null,
     showLog: params.get('log') === '1',
     player: params.get('player')?.trim() || null,
   }

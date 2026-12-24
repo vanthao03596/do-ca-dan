@@ -14,6 +14,7 @@ import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
 import type { Hint } from '../session/GameSession.ts'
+import { createProgressStore } from '../session/progress.ts'
 import { loadSettings, saveSettings } from '../session/settings.ts'
 import type { Settings } from '../session/settings.ts'
 import { loadVisit, saveVisit } from '../session/visit.ts'
@@ -45,13 +46,14 @@ const EXPORT_URL_MS = 60_000
 
 const { config, levels } = parseLevels(levelData)
 const { search } = window.location
-const { levelIndex: startLevelIndex, showLog, player } = parseStartParams(search, levels.length)
+const { levelIndex: requestedIndex, showLog, player } = parseStartParams(search, levels.length)
+const localStore = openStorage('localStorage')
+const store = createProgressStore(localStore, player)
 // Lasts as long as the tab, so that a reload goes on where the player was.
 const visitStorage = openStorage('sessionStorage')
 const start = loadVisit(visitStorage, search, levels.length)
-  ?? { session: createSessionId(), levelIndex: startLevelIndex, attempt: 1 }
+  ?? { session: createSessionId(), levelIndex: requestedIndex ?? lastPlayedIndex(), attempt: 1 }
 
-const localStore = openStorage('localStorage')
 const settings = loadSettings(localStore)
 
 // One log and one queue for the page: a scene restart must neither lose nor repeat events.
@@ -170,6 +172,7 @@ export class Game extends Phaser.Scene {
     })
     this.guide.forget()
     saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
+    store.start(levels[levelIndex].id)
     this.showSession()
   }
 
@@ -290,6 +293,9 @@ export class Game extends Phaser.Scene {
     const result = this.session.tap(carId)
     // Nothing happened, so an animation that is running goes on.
     if (!result) return
+    // At once: the player may close the page while the last car still drives.
+    const { stars } = this.session
+    if (stars !== null) store.win(levels[this.levelIndex].id, stars)
     // It showed the state before this one. Its finger stays down, but is no longer a tap.
     this.endPreview()
     // Nothing to say while the losing car drives, neither the words nor praise for the move before.
@@ -406,6 +412,12 @@ export class Game extends Phaser.Scene {
     this.board.render(state, this.layout)
     this.hud.render(state, this.layout, id)
   }
+}
+
+/** The level played last in any tab, or the first when there is none or it no longer exists. */
+function lastPlayedIndex(): number {
+  const { current } = store.progress
+  return Math.max(0, levels.findIndex(({ id }) => id === current))
 }
 
 /** Plain page text: the pixel font may be what is missing. */
