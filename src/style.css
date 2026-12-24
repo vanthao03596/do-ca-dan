@@ -20,6 +20,17 @@ body {
   -webkit-touch-callout: none;
 }
 
+#loading {
+  /* Outside the flow: the game takes its size from the container */
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font: 20px Arial, sans-serif;
+}
+
 canvas {
   display: block;
 }

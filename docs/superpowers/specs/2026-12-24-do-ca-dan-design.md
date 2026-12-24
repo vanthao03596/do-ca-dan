@@ -1,4 +1,4 @@
-<!-- Bản chụp ngày 2026-12-24 (rev 14) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
+<!-- Bản chụp ngày 2026-12-24 (rev 23) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
 
 # Đổ Cả Dàn: tài liệu yêu cầu game
 
@@ -71,7 +71,7 @@ Cú đổ dời cả một hàng xe sang ô bên cạnh. Nó có thể mở đư
 | Đ-03 | Ô ngay sau xe cuối hàng phải trống và nằm trong bãi. | Phải |
 | Đ-04 | Cả hàng dịch đúng 1 ô theo hướng húc, giữ nguyên hướng và màu. Xe húc lùi về ô cũ. | Phải |
 | Đ-05 | Mỗi màn được làm đổ tối đa 3 lần. Chỉ cú đổ thành công mới bị trừ lượt. | Phải |
-| Đ-06 | Không đủ điều kiện thì xe rung và bấm còi, trạng thái giữ nguyên. | Phải |
+| Đ-06 | Không đủ điều kiện thì xe rung và bấm còi, trạng thái giữ nguyên. Nếu bị chặn, thứ đang chặn (xe, vật cản hoặc mép bãi) nháy đỏ. | Phải |
 | Đ-07 | Nhấn giữ một xe thì hiện trước đường chạy, hoặc vị trí mới của hàng nếu sẽ đổ. | Nên |
 | Đ-08 | Các xe ngã lần lượt cách nhau 60–80 mili giây rồi tự dựng dậy. Cả cú đổ dưới 1,2 giây. | Nên |
 
@@ -109,7 +109,7 @@ Sao tính theo **mức chuẩn**, tức số lần đổ ít nhất để qua m�
 
 ## Năm màn chơi thử
 
-Năm màn dưới đây đều giải được, đã kiểm bằng hai chương trình giải viết riêng (Python và C++). Màn 1 và 2 qua được mà không cần đổ. Từ màn 3, cú đổ là bắt buộc.
+Năm màn dưới đây đều giải được, đã kiểm bằng hai chương trình giải viết riêng (Python và TypeScript). Màn 1 qua được mà không cần đổ. Từ màn 2, cú đổ là bắt buộc.
 
 ![Năm màn đi từ 8 xe không cần đổ tới 16 xe cần đổ hai lần](images/nam-man.svg)
 
@@ -118,7 +118,7 @@ Năm màn dưới đây đều giải được, đã kiểm bằng hai chương 
 | Màn | Số xe | Số màu | Mức chuẩn (lần đổ) | Chạm bừa thắng | Biết nhìn màu thắng | Dạy người chơi điều gì |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 8 | 2 | 0 | 98% | 100% | Chạm xe, ghép màu khách |
-| 2 | 10 | 3 | 0 | 82% | 100% | Nhìn màu trước khi chạm, cú đổ đầu tiên |
+| 2 | 10 | 3 | 1 | 73% | 100% | Đổ để gỡ hai xe kẹt đối đầu, nhìn màu trước khi chạm |
 | 3 | 12 | 3 | 1 | 34% | 62% | Đổ để mở đường, đổ sai hướng thì kẹt |
 | 4 | 14 | 4 | 1 | 21% | 51% | Giữ chỗ chờ, xe cần gấp bị chôn bên trong |
 | 5 | 16 | 4 | 2 | 0% | 16% | Kết hợp hai cú đổ với thứ tự khách |
@@ -199,10 +199,13 @@ Với năm màn thử, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất kh
 | --- | --- |
 | Bắt đầu màn | Số màn, lần thử thứ mấy |
 | Chạm xe | Vị trí xe, kết quả: ra bãi, đổ hoặc rung |
+| Nhấn giữ xem trước | Vị trí xe, kết quả được báo trước: ra bãi, đổ hoặc rung |
 | Đổ | Số xe trong hàng, lượt đổ còn lại, thế cờ còn thắng được không |
 | Thua | Lý do, số xe còn lại, nước đi làm hỏng |
 | Thắng | Thời gian, số lần đổ, số sao |
 | Chơi lại | Bấm giữa chừng hay sau khi thua |
+
+Mọi bản ghi đều kèm thời điểm, mã phiên và mã người thử. Mã người thử lấy từ đường dẫn, ví dụ `?player=7`.
 
 ### Dữ liệu năm màn
 
@@ -219,13 +222,13 @@ Mỗi ô cách nhau một dấu cách. Chữ cái là màu, ký hiệu `^ v < >`
       ". . B< . . .",
       ". . A< . . .",
       ". . A< . . ." ] },
-    { "id": 2, "par": 0, "queue": "BCBAACAABB", "map": [
+    { "id": 2, "par": 1, "queue": "BCBAACAABB", "map": [
       ". . . . . .",
       "A< . Av Av Bv B<",
       "A< . . . . B<",
       ". . B< . . .",
-      ". . C< . . .",
-      ". . C< . . ." ] },
+      ". . C< . C^ .",
+      ". . . . . ." ] },
     { "id": 3, "par": 1, "queue": "CCBABCCABABA", "map": [
       ". . . . . .",
       ". Av . . C< #",
@@ -311,3 +314,11 @@ Rủi ro lớn nhất là người chơi không đoán được hàng xe sẽ d�
 - [ ] Ai vẽ và ai làm âm thanh, hay dùng tài nguyên mua sẵn?
 - [ ] Bản thử làm trên trình duyệt hay làm thẳng bằng công cụ game như Unity?
 - [ ] Tên “Đổ Cả Dàn” đã có ai dùng trên các kho ứng dụng chưa?
+
+## Lịch sử thay đổi
+
+| Ngày | Mục | Thay đổi và lý do |
+| --- | --- | --- |
+| 24/12/2026 | Màn 2 | Bắt buộc đổ 1 lần, trước là 0. Một xe màu C dời từ hàng 6, cột 3 sang hàng 5, cột 5 và quay đầu lên. Chơi thử thấy bỏ qua bàn tay vẫn được 3 sao, nên không học được vì sao cần đổ. |
+| 24/12/2026 | Đ-06 | Thêm nháy đỏ thứ đang chặn, để người chơi biết vì sao xe không đi được. |
+| 24/12/2026 | Sự kiện cần ghi | Thêm sự kiện nhấn giữ xem trước, mã phiên và mã người thử, để tách kết quả của từng người. |

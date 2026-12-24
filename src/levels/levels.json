@@ -8,13 +8,13 @@
       ". . B< . . .",
       ". . A< . . .",
       ". . A< . . ." ] },
-    { "id": 2, "par": 0, "queue": "BCBAACAABB", "guide": { "row": 1, "col": 5 }, "map": [
+    { "id": 2, "par": 1, "queue": "BCBAACAABB", "guide": { "row": 1, "col": 5 }, "map": [
       ". . . . . .",
       "A< . Av Av Bv B<",
       "A< . . . . B<",
       ". . B< . . .",
-      ". . C< . . .",
-      ". . C< . . ." ] },
+      ". . C< . C^ .",
+      ". . . . . ." ] },
     { "id": 3, "par": 1, "queue": "CCBABCCABABA", "map": [
       ". . . . . .",
       ". Av . . C< #",

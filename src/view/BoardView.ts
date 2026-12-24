@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
-import type { Car, Dir, GameState } from '../rules/types.ts'
+import type { Car, Cell, Dir, GameState } from '../rules/types.ts'
 import { cellCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
 import { ALERT_COLOR, drawSymbol, OBSTACLE_COLOR, PALETTE, YARD_COLOR } from './palette.ts'
@@ -120,6 +120,30 @@ export class BoardView {
       marks.strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
     }
     this.root.add(marks)
+  }
+
+  /**
+   * Points at what stopped a car: an outline around the cell, or a bar on the edge of the yard if it lies outside.
+   * Lasts until it ends or the next `render`.
+   */
+  flashBlocker(blocker: Cell): void {
+    const { board, cell } = this.layout
+    const { x, y } = cellCenter(this.layout, blocker)
+    const edgeX = Phaser.Math.Clamp(x, board.x, board.x + board.width)
+    const edgeY = Phaser.Math.Clamp(y, board.y, board.y + board.height)
+    const size = cell * 0.92
+    const mark = this.scene.add.graphics()
+    if (edgeX === x && edgeY === y) {
+      mark.lineStyle(6, ALERT_COLOR).strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
+    } else {
+      const width = edgeX === x ? size : cell * 0.14
+      const height = edgeY === y ? size : cell * 0.14
+      mark.fillStyle(ALERT_COLOR).fillRect(edgeX - width / 2, edgeY - height / 2, width, height)
+    }
+    this.root.add(mark)
+    this.scene.tweens.add({
+      targets: mark, alpha: 0.2, duration: 120, yoyo: true, repeat: 2, onComplete: () => mark.destroy(),
+    })
   }
 
   /** Points a bobbing hand at a car, or removes it. Any `render` removes it too. Touches pass through it. */

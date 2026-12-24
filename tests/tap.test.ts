@@ -70,16 +70,18 @@ test('ramming from afar equals ramming up close (edge case)', () => {
 })
 
 test.each([
-  ['head-on', 'A> B< .', 'AB'],
-  ['tail', 'A> B> .', 'AB'],
-  ['obstacle first', 'A> # .', 'A'],
-  ['lot edge behind the row', 'A> . B^', 'AB'],
-  ['obstacle behind the row', 'A> B^ #', 'AB'],
-  ['same-axis car behind the row', 'A> B^ C> .', 'ABC'],
-])('shakes and changes nothing: %s (Đ-06)', (_n, row, queue) => {
+  ['head-on', 'A> B< .', 'AB', 1],
+  ['head-on from afar', 'A> . . B<', 'AB', 3],
+  ['tail', 'A> B> .', 'AB', 1],
+  ['obstacle first', 'A> # .', 'A', 1],
+  // The cell behind the row, not the car that was hit: the row itself would topple.
+  ['lot edge behind the row', 'A> . B^', 'AB', 3],
+  ['obstacle behind the row', 'A> B^ #', 'AB', 2],
+  ['same-axis car behind the row', 'A> B^ C> .', 'ABC', 2],
+])('shakes, changes nothing and names the blocker: %s (Đ-06)', (_n, row, queue, col) => {
   const start = make([row], queue)
   const result = applyTap(start, 0)!
-  expect(result.outcome).toMatchObject({ kind: 'shake', reason: 'blocked' })
+  expect(result.outcome).toMatchObject({ kind: 'shake', reason: 'blocked', blocker: { row: 0, col } })
   expect(result.state).toBe(start)
 })
 

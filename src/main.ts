@@ -17,6 +17,8 @@ const game = new Phaser.Game({
   scene: [Game],
 })
 
+game.events.once(Phaser.Core.Events.READY, () => document.getElementById('loading')?.remove())
+
 // Vite hot reload: destroy the old game when this module is replaced
 if (import.meta.hot) {
   import.meta.hot.dispose(() => game.destroy(true))
