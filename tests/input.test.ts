@@ -5,7 +5,13 @@ test.each([
   ['', 0, false], ['?level=3', 2, false], ['?level=5&log=1', 4, true],
   ['?level=0', 0, false], ['?level=99', 0, false], ['?level=abc', 0, false],
 ])('start params %s', (search, levelIndex, showLog) => {
-  expect(parseStartParams(search, 5)).toEqual({ levelIndex, showLog })
+  expect(parseStartParams(search, 5)).toEqual({ levelIndex, showLog, player: null })
+})
+
+test.each([
+  ['?player=3', '3'], ['?level=2&player=%20An%207%20', 'An 7'], ['?player=', null], ['?player=%20', null], ['?log=1', null],
+])('player code in %s', (search, player) => {
+  expect(parseStartParams(search, 5).player).toBe(player)
 })
 
 test.each([

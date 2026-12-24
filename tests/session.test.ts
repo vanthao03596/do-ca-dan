@@ -91,6 +91,28 @@ test('peek changes nothing (Đ-07)', () => {
   expect(events).toHaveLength(1)
 })
 
+test('a preview is logged in order with the other events and changes nothing', () => {
+  const queue: (() => void)[] = []
+  const { session, events } = play(2, [], (fn) => queue.push(fn))
+  const before = session.state
+  expect(session.preview(4)).toEqual(session.peek(4))
+  expect(session.state).toBe(before)
+  session.tap(4)
+  expect(session.preview(0)).toMatchObject({ kind: 'exit' })
+  queue.forEach((fn) => fn())
+  expect(events.map((e) => e.type)).toEqual(['level_start', 'preview', 'tap', 'topple', 'preview'])
+  expect(events[1]).toEqual({ type: 'preview', level: 2, attempt: 1, row: 2, col: 6, result: 'topple' })
+  expect(events[4]).toMatchObject({ row: 2, col: 1, result: 'exit' })
+})
+
+test('logs no preview of a car that left, or after the end', () => {
+  const { session, events } = play(1, [0])
+  expect(session.preview(0)).toBeNull()
+  const lost = play(3, [2, 3, 6, 6, 11])
+  expect(lost.session.preview(0)).toBeNull()
+  expect([...events, ...lost.events].filter((e) => e.type === 'preview')).toEqual([])
+})
+
 test.each([
   [[], 'midgame'], [[2, 0, 6, 7, 9], 'after_loss'],
 ])('logs when the player restarted', (ids, when) => {

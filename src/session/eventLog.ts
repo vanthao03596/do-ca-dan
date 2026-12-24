@@ -4,29 +4,44 @@ const STORAGE_KEY = 'do-ca-dan:log'
 
 type LogStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-/** Keeps events in memory and, as far as `storage` allows, across page loads. */
+/** Stamped on every record. `player` is null when the page was opened without a tester code. */
+export interface LogSource { session: string; player: string | null }
+
+/** Storage holds the log, because other tabs write to it too. Memory keeps only what could not be written yet. */
 export function createEventLog(
-  storage: LogStorage | null, session: string, now: () => number,
+  storage: LogStorage | null, source: LogSource, now: () => number,
 ): { append(event: GameEvent): void; toJson(): string } {
-  const records = readRecords(storage)
-  const toJson = () => JSON.stringify(records)
+  const unsaved: unknown[] = []
 
   return {
     append(event) {
-      records.push({ at: now(), session, ...event })
+      unsaved.push({ at: now(), ...source, ...event })
+      if (!storage) return
       try {
-        storage?.setItem(STORAGE_KEY, toJson())
+        // If reading fails, nothing is written: that would replace records that are only out of reach.
+        storage.setItem(STORAGE_KEY, JSON.stringify([...readRecords(storage), ...unsaved]))
+        unsaved.length = 0
       } catch {
-        // Storage is full or blocked. The next append writes the whole list again.
+        // Storage is full or blocked. The next append tries again.
       }
     },
-    toJson,
+    toJson() {
+      let saved: unknown[] = []
+      try {
+        if (storage) saved = readRecords(storage)
+      } catch {
+        // Blocked: memory is all there is.
+      }
+      return JSON.stringify([...saved, ...unsaved])
+    },
   }
 }
 
-function readRecords(storage: LogStorage | null): unknown[] {
+/** Throws when storage is blocked. Broken content counts as an empty log. */
+function readRecords(storage: LogStorage): unknown[] {
+  const text = storage.getItem(STORAGE_KEY)
   try {
-    const stored: unknown = JSON.parse(storage?.getItem(STORAGE_KEY) ?? '[]')
+    const stored: unknown = JSON.parse(text ?? '[]')
     return Array.isArray(stored) ? stored : []
   } catch {
     return []

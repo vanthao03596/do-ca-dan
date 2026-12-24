@@ -4,6 +4,7 @@ import { parseLevels } from '../rules/level.ts'
 import { createDeferQueue } from '../session/deferQueue.ts'
 import { createEventLog } from '../session/eventLog.ts'
 import { GameSession } from '../session/GameSession.ts'
+import { loadVisit, saveVisit } from '../session/visit.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
 import { BoardView } from '../view/BoardView.ts'
 import { HudView } from '../view/HudView.ts'
@@ -20,12 +21,21 @@ const LOG_FILE = 'do-ca-dan-log.json'
 const EXPORT_URL_MS = 60_000
 
 const { config, levels } = parseLevels(levelData)
-const { levelIndex: startLevelIndex, showLog } = parseStartParams(window.location.search, levels.length)
+const { search } = window.location
+const { levelIndex: startLevelIndex, showLog, player } = parseStartParams(search, levels.length)
+// Lasts as long as the tab, so that a reload goes on where the player was.
+const visitStorage = openStorage('sessionStorage')
+const start = loadVisit(visitStorage, search, levels.length)
+  ?? { session: createSessionId(), levelIndex: startLevelIndex, attempt: 1 }
 
 // One log and one queue for the page: a scene restart must neither lose nor repeat events.
-const log = createEventLog(openStorage(), createSessionId(), Date.now)
+const log = createEventLog(openStorage('localStorage'), { session: start.session, player }, Date.now)
 const deferred = createDeferQueue(DEFER_MS)
 window.addEventListener('pagehide', () => deferred.flush())
+// Android can end a hidden tab without `pagehide`.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') deferred.flush()
+})
 
 export class Game extends Phaser.Scene {
   private session!: GameSession
@@ -52,7 +62,7 @@ export class Game extends Phaser.Scene {
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)
     this.overlay = new Overlay(this)
-    this.startLevel(startLevelIndex, 1)
+    this.startLevel(start.levelIndex, start.attempt)
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this)
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this)
@@ -72,6 +82,7 @@ export class Game extends Phaser.Scene {
       now: Date.now,
       defer: deferred.defer,
     })
+    saveVisit(visitStorage, search, { session: start.session, levelIndex, attempt })
     this.dropPress()
     this.overlay.hide()
     this.renderState()
@@ -209,9 +220,9 @@ function exportLog(): void {
 }
 
 /** Null when the browser blocks storage: even reading the property can throw. */
-function openStorage(): Storage | null {
+function openStorage(name: 'localStorage' | 'sessionStorage'): Storage | null {
   try {
-    return window.localStorage
+    return window[name]
   } catch {
     return null
   }

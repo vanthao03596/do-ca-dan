@@ -12,6 +12,7 @@ export interface BadMove extends Cell { move: number; kind: 'exit' | 'topple' }
 export type GameEvent = { level: number; attempt: number } & (
   | { type: 'level_start' }
   | { type: 'tap'; row: number; col: number; result: TapOutcome['kind'] }
+  | { type: 'preview'; row: number; col: number; result: TapOutcome['kind'] }
   | { type: 'topple'; count: number; topplesLeft: number; winnable: boolean }
   | { type: 'lose'; reason: LossReason; carsLeft: number; badMove: BadMove | null }
   | { type: 'win'; durationMs: number; topples: number; stars: number }
@@ -82,6 +83,16 @@ export class GameSession {
   /** What a tap on the car would do. Changes nothing. */
   peek(carId: number): TapOutcome | null {
     return applyTap(this.current, carId)?.outcome ?? null
+  }
+
+  /** Like `peek`, for a preview the player gets to see: logs it. Null, and no log, when a tap would do nothing. */
+  preview(carId: number): TapOutcome | null {
+    if (this.currentStatus.kind !== 'playing') return null
+    const car = this.current.cars.find((c) => c.id === carId)
+    const outcome = this.peek(carId)
+    if (!car || !outcome) return null
+    this.deps.defer(() => this.emit({ type: 'preview', row: car.row + 1, col: car.col + 1, result: outcome.kind }))
+    return outcome
   }
 
   /** Null when the car is not in the yard or the attempt is over; nothing is logged then. */
