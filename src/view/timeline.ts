@@ -1,3 +1,5 @@
+import { BIKE_REACH, CONVOY_GAP } from './layout.ts'
+
 /** From the start of the ramming bike to the contact. */
 export const RAM_MS = 100
 export const FALL_MS = 120
@@ -22,17 +24,36 @@ export function toppleTimeline(count: number): { fallAt: number[]; standAt: numb
 export const HOP_MS = 140
 /** A bike with its customer leaves the screen. */
 export const RIDE_OFF_MS = 220
-/** Another bike of a convoy crosses the whole screen. */
-export const PASS_MS = 340
+/** A bike of a convoy crosses the whole screen. */
+const PASS_MS = 340
 /** Between the starts of two honks, which last 200 ms each. */
 const HONK_MS = 150
 
+/** For each bike of a convoy, the first one first. Times in milliseconds from the moment its customer sits. */
+export interface ConvoyTimeline {
+  /** Each drives evenly from here to there, all at the same speed. */
+  from: number[]
+  to: number[]
+  startAt: number[]
+  honkAt: number[]
+  /** When all three arrive, out of sight. */
+  total: number
+}
+
 /**
- * When the two bikes behind the first one of a convoy set off, when each of the three honks, and when the last one
- * is gone. In milliseconds from the moment the first one rides off.
- * Both bikes drive `distance`, evenly and `gap` apart.
+ * The first bike waits at `leaderX` until the two that come in from the left are right behind it.
+ * Even the leftmost of the three slots is far enough in for the wait to be more than 0.
  */
-export function convoyTimeline(distance: number, gap: number): { followAt: number[]; honkAt: number[]; total: number } {
-  const followAt = [0, PASS_MS * gap / distance]
-  return { followAt, honkAt: [0, HONK_MS, 2 * HONK_MS], total: followAt[1] + PASS_MS }
+export function convoyTimeline(width: number, leaderX: number): ConvoyTimeline {
+  const speed = (width + 2 * BIKE_REACH) / PASS_MS
+  const total = PASS_MS + CONVOY_GAP / speed
+  const from = [leaderX, -BIKE_REACH, -BIKE_REACH - CONVOY_GAP]
+  const end = width + BIKE_REACH
+  return {
+    from,
+    to: [end + 2 * CONVOY_GAP, end + CONVOY_GAP, end],
+    startAt: [(leaderX - from[1] - CONVOY_GAP) / speed, 0, 0],
+    honkAt: [0, HONK_MS, 2 * HONK_MS],
+    total,
+  }
 }

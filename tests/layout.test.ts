@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { createState } from '../src/rules/level.ts'
 import {
-  cellCenter, computeLayout, customerSpot, edgeBar, hopCurve, SLOT_SIZE, slotCenter, trailSquares,
+  cellCenter, computeLayout, customerSpot, edgeBar, hopCurve, SLOT_SIZE, slotCenter, trailSquares, turningPoint,
 } from '../src/view/layout.ts'
 import { MIN_TOUCH_PIXELS } from '../src/view/pixelScale.ts'
 import { game } from './helpers.ts'
@@ -94,4 +94,21 @@ test.each([12, 4])('a jump rises %i above where it starts and lands on its goal'
     .map((t) => (1 - t) ** 2 * from + 2 * t * (1 - t) * middle + t ** 2 * to)
   expect(Math.min(...heights)).toBeCloseTo(52 - rise, 2)
   expect([heights[0], heights.at(-1)]).toEqual([52, 95])
+})
+
+test('a bike turns on the edge of the yard, but above the bar and never behind its own place', () => {
+  // The yard ends 4 above the bar here, so half a bike would hang over it.
+  const l = computeLayout(360, 560, 7, 6)
+  const last = cellCenter(l, { row: 6, col: 2 })
+  expect(turningPoint(l, last, { x: 0, y: l.cell / 2 })).toEqual({ x: last.x, y: l.bar.y - 28 })
+  // With room below the yard it goes all the way.
+  const small = computeLayout(360, 560, 6, 6)
+  const from = cellCenter(small, { row: 5, col: 2 })
+  expect(turningPoint(small, from, { x: 0, y: small.cell / 2 })).toEqual({ x: from.x, y: from.y + small.cell / 2 })
+  // On the smallest screen the last row is as low as a bike can get.
+  const tight = computeLayout(360, 500, 7, 7)
+  const lowest = cellCenter(tight, { row: 6, col: 0 })
+  expect(turningPoint(tight, lowest, { x: 0, y: tight.cell / 2 })).toEqual(lowest)
+  expect(turningPoint(l, last, { x: -100, y: 0 })).toEqual({ x: last.x - 100, y: last.y })
+  expect(turningPoint(l, last, { x: 0, y: -300 })).toEqual({ x: last.x, y: last.y - 300 })
 })

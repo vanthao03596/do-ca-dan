@@ -8,6 +8,13 @@ export interface Layout { queue: Rect; slots: Rect; board: Rect; bar: Rect; cell
 /** A waiting slot, in art pixels. Yard cells can be larger. */
 export const SLOT_SIZE = 48
 
+/** Half a bike with its headlight beam: this far outside the canvas nothing of it shows. */
+export const BIKE_REACH = 32
+/** Between the middles of two bikes of a convoy, a little more than the length of one. */
+export const CONVOY_GAP = 52
+/** From the middle of a bike that faces down to the end of its headlight beam. */
+const BEAM_REACH = 28
+
 const MAX_CONTENT_WIDTH = 404
 const SIDE_MARGIN = 6
 const QUEUE_HEIGHT = 56
@@ -54,6 +61,14 @@ export function cellCenter({ board, cell }: Layout, { row, col }: Cell): { x: nu
 export function slotCenter({ slots }: Layout, slot: number, slotCount: number): { x: number; y: number } {
   const fromMiddle = slot - (slotCount - 1) / 2
   return { x: Math.floor(slots.x + slots.width / 2) + fromMiddle * SLOT_PITCH, y: slots.y + slots.height / 2 }
+}
+
+/** Where a bike that leaves the yard by `out` turns: before any of it covers the bar, but never behind `from`. */
+export function turningPoint(
+  { bar }: Layout, from: { x: number; y: number }, out: { x: number; y: number },
+): { x: number; y: number } {
+  const lowest = Math.max(from.y, bar.y - BEAM_REACH)
+  return { x: from.x + out.x, y: Math.min(from.y + out.y, lowest) }
 }
 
 /** Where the feet of a customer stand. Customer 0 is at the left edge; the first `pickable` stand in front. */

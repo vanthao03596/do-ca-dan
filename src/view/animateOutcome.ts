@@ -2,25 +2,21 @@ import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { Color, Dir, GameState } from '../rules/types.ts'
 import type { TapResult } from '../session/GameSession.ts'
-import { BIKE_LENGTH, touchDistance } from './BikeView.ts'
+import { touchDistance } from './BikeView.ts'
 import type { BikeView } from './BikeView.ts'
 import { forward } from './BoardView.ts'
 import type { BoardView } from './BoardView.ts'
-import type { Feedback } from './Feedback.ts'
+import type { Feedback, SoundName } from './Feedback.ts'
 import type { HudView } from './HudView.ts'
-import { hopCurve, slotCenter } from './layout.ts'
+import { hopCurve, slotCenter, turningPoint } from './layout.ts'
 import type { Layout } from './layout.ts'
 import {
-  convoyTimeline, FALL_MS, HOP_MS, PASS_MS, RAM_MS, RIDE_OFF_MS, SLIDE_MS, STAND_MS, toppleTimeline,
+  convoyTimeline, FALL_MS, HOP_MS, RAM_MS, RIDE_OFF_MS, SLIDE_MS, STAND_MS, toppleTimeline,
 } from './timeline.ts'
 
 const DRIVE_MS = 220
 /** How high a customer jumps, if there is room above. */
 const HOP_RISE = 12
-/** Half a bike with its headlight beam: this far outside the canvas nothing of it shows. */
-const BIKE_REACH = 32
-/** Between the middles of two bikes of a convoy. */
-const CONVOY_GAP = BIKE_LENGTH + 8
 const BOUNCE_BACK_MS = 150
 /** Each bike of a row sounds one semitone higher than the one before it, in cents. */
 const FALL_DETUNE = 100
@@ -87,9 +83,9 @@ function playExit(stage: Stage, outcome: Outcome<'exit'>, convoyAt: number | nul
   const { car, view } = findCar(stage, carId)
   // Half out of the yard: any further and it would leave a narrow screen for a moment.
   const out = forward(car.dir, (path.length + 0.5) * layout.cell)
-  const edge = { x: view.x + out.x, y: view.y + out.y }
+  const edge = turningPoint(layout, view, out)
   const parked = slotCenter(layout, slot, before.slots.length)
-  const toEdge = out.length()
+  const toEdge = Phaser.Math.Distance.BetweenPoints(view, edge)
   const toSlot = Phaser.Math.Distance.BetweenPoints(edge, parked)
   const edgeMs = DRIVE_MS * (toEdge / (toEdge + toSlot))
 
@@ -156,31 +152,33 @@ function playHop({ scene }: Stage, customer: Phaser.GameObjects.Image, bike: Bik
   })
 }
 
-function playRideOff({ scene, feedback, layout }: Stage, bike: BikeView, onComplete?: () => void): void {
+function playRideOff({ scene, feedback, layout }: Stage, bike: BikeView, onComplete: () => void): void {
   scene.tweens.add({
     targets: bike, x: scene.scale.width + layout.cell, duration: RIDE_OFF_MS, ease: 'Quad.easeIn',
     onStart: () => feedback.play('drive'), onComplete,
   })
 }
 
-/** Two more bikes of the colour follow the third one across the screen. They are only for show (L-10). */
+/** Two more bikes of the colour drive up behind the third, and all leave in one line. They are only for show (L-10). */
 function playConvoy(stage: Stage, leader: BikeView, color: Color, onComplete: () => void): void {
   const { scene, hud, feedback } = stage
-  const end = scene.scale.width + BIKE_REACH
-  const { followAt, honkAt } = convoyTimeline(end + BIKE_REACH, CONVOY_GAP)
-  const followers = followAt.map(() => hud.addRider(color, -BIKE_REACH, leader.y))
+  const { from, to, startAt, honkAt, total } = convoyTimeline(scene.scale.width, leader.x)
+  const bikes = [leader, ...from.slice(1).map((x) => hud.addRider(color, x, leader.y))]
 
-  playRideOff(stage, leader)
-  for (const [index, bike] of [leader, ...followers].entries()) {
-    // Stays at its height: only the start matters.
+  /** Plays a sound later on, unless the bike is gone by then. It stays at its height: only the start matters. */
+  const playAt = (bike: BikeView, name: SoundName, delay: number) => scene.tweens.add({
+    targets: bike, y: bike.y, delay, duration: 1, onStart: () => feedback.play(name),
+  })
+  playAt(leader, 'drive', startAt[0])
+  for (const [index, bike] of bikes.entries()) playAt(bike, 'horn', honkAt[index])
+
+  for (const [index, bike] of bikes.entries()) {
+    const wait = startAt[index] / total
     scene.tweens.add({
-      targets: bike, y: bike.y, delay: honkAt[index], duration: 1, onStart: () => feedback.play('horn'),
-    })
-  }
-  for (const [index, bike] of followers.entries()) {
-    scene.tweens.add({
-      targets: bike, x: end, delay: followAt[index], duration: PASS_MS, ease: 'Linear',
-      onComplete: index === followers.length - 1 ? onComplete : undefined,
+      targets: bike, x: to[index], duration: total,
+      // A `delay` would end up to two frames late and spoil the gap.
+      ease: (progress: number) => Math.max(0, (progress - wait) / (1 - wait)),
+      onComplete: index === bikes.length - 1 ? onComplete : undefined,
     })
   }
 }
