@@ -14,6 +14,18 @@ test.each([
   expect(score).toMatchObject(expected)
   expect(score.winRate).toBeCloseTo(winRate, 3)
 })
+test('the simulated player prefers the car whose own customer is waiting', () => {
+  // A is served and frees D. Then B wins and D loses later on, one chance in two. Starting with B always wins.
+  const map = ['D> A>', 'C> B>']
+  const score = scoreLevel({ id: 9, par: 0, queue: 'ACBD', map }, { slots: 2, pickable: 1, maxTopples: 0 })!
+  expect(score.winRate).toBe(0.5)
+})
+test('the simulated player never loses at once when another move does not', () => {
+  // B fills the only slot. C topples B out of the way of A, and then A, B and C leave in turn.
+  const map = ['C> B^ .', '. A^ .']
+  const score = scoreLevel({ id: 9, par: 1, queue: 'ABC', map }, { slots: 1, pickable: 1, maxTopples: 1 })!
+  expect(score.winRate).toBe(1)
+})
 test('gives no score to a level that cannot be won, or that is too large', () => {
   expect(scoreLevel({ id: 9, par: 0, queue: 'AB', map: ['A> B<'] }, game.config)).toBeNull()
   expect(scoreLevel(level(4), game.config, 10_000)).toBeNull()

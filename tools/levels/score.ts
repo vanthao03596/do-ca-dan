@@ -16,7 +16,7 @@ export interface Score {
   lateness: number
 }
 
-/** What the heaviest of the first five levels asks for. */
+/** A little above the heaviest handmade level. */
 export const MAX_SOLVER_LOAD = 3_100
 
 const COLORS: readonly Color[] = ['A', 'B', 'C', 'D']
@@ -77,20 +77,26 @@ export function scoreLevel(level: Level, config: RulesConfig, maxPositions = 30_
   return { par, winRate, longestRow, lateness }
 }
 
-/** The most lost positions the solver has to go through at once, over 60 random games. The phone waits for that. */
+/**
+ * The most lost positions the solver has to go through after one move, over 60 random games. The phone waits for that.
+ * Asks the solver what `GameSession` asks: about each new position, and after a bad move also about the one before it.
+ */
 export function solverLoad(level: Level, config: RulesConfig): number {
   const random = createRandom(LOAD_SEED)
   let load = 0
   for (let game = 0; game < LOAD_GAMES; game++) {
     const solver = createSolver()
-    let moves = movesFrom(createState(level, config))
+    let current = createState(level, config)
+    let moves = movesFrom(current)
     while (moves.length > 0) {
       const { state } = moves[Math.floor(random() * moves.length)]
-      const before = solver.lostCount
-      const isWinnable = solver.isWinnable(state)
-      load = Math.max(load, solver.lostCount - before)
-      if (!isWinnable) break
-      moves = movesFrom(state)
+      const countBefore = solver.lostCount
+      const isBad = !solver.isWinnable(state)
+      if (isBad) solver.isWinnable(current)
+      load = Math.max(load, solver.lostCount - countBefore)
+      if (isBad) break
+      current = state
+      moves = movesFrom(current)
     }
   }
   return load
