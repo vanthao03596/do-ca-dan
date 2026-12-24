@@ -7,10 +7,10 @@ const valid = () => ({
   levels: [{ id: 7, par: 0, queue: 'AB', map: ['A> .', '# Bv'] }],
 })
 
-test('reads the five shipped levels', () => {
+test('ships the five trial levels first', () => {
   expect(game.config).toEqual({ slots: 3, pickable: 2, maxTopples: 3 })
-  expect(game.levels.map((l) => l.id)).toEqual([1, 2, 3, 4, 5])
-  expect(game.levels.map((l) => createState(l, game.config).cars.length)).toEqual([8, 10, 12, 14, 16])
+  expect(game.levels.slice(0, 5).map((l) => l.id)).toEqual([1, 2, 3, 4, 5])
+  expect(game.levels.slice(0, 5).map((l) => createState(l, game.config).cars.length)).toEqual([8, 10, 12, 14, 16])
   expect(game.levels[1].guide).toEqual({ row: 1, col: 5 })
 })
 
