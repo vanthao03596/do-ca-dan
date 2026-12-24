@@ -1,0 +1,17 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #1d1d1d;
+}
+
+#game-container {
+  width: 100%;
+  height: 100%;
+  /* Contains the margins Phaser's autoCenter puts on the canvas */
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+}
