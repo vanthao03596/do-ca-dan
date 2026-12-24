@@ -1,0 +1,11 @@
+...WWWWW...
+..WWWWWWW..
+.W#######W.
+WW#######WW
+WW#######WW
+WW#######WW
+WW#######WW
+WW#######WW
+.W#######W.
+..WWWWWWW..
+...WWWWW...
