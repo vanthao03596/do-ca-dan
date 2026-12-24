@@ -3,11 +3,16 @@ import type { Car, Cell, Dir, GameState } from './types.ts'
 /** `queueIndex` is the customer's place just before leaving. */
 export interface Departure { carId: number; slot: number; queueIndex: number }
 
-/** `path` holds the empty cells driven through; `toppled` starts at the nearest car. */
+/**
+ * `path` holds the empty cells driven through; `toppled` starts at the nearest car.
+ * `blocker` is the cell that stops the move: the one the car runs into, or the one behind a row that could topple.
+ * It can lie just outside the yard.
+ */
 export type TapOutcome =
   | { kind: 'exit'; carId: number; path: Cell[]; slot: number; departures: Departure[] }
   | { kind: 'topple'; carId: number; path: Cell[]; toppled: number[] }
-  | { kind: 'shake'; carId: number; path: Cell[]; reason: 'blocked' | 'no_topples' }
+  | { kind: 'shake'; carId: number; path: Cell[]; reason: 'blocked'; blocker: Cell }
+  | { kind: 'shake'; carId: number; path: Cell[]; reason: 'no_topples' }
 
 const STEP: Record<Dir, Cell> = {
   '^': { row: -1, col: 0 },
@@ -37,8 +42,10 @@ export function applyTap(state: GameState, carId: number): { state: GameState; o
     return { state: { ...state, ...rest }, outcome: { kind: 'exit', carId, path, slot, departures } }
   }
 
-  const row = findToppleRow(state, cell, car.dir)
-  if (!row) return { state, outcome: { kind: 'shake', carId, path, reason: 'blocked' } }
+  const { row, behind } = findToppleRow(state, cell, car.dir)
+  if (row.length === 0 || !isFree(state, behind)) {
+    return { state, outcome: { kind: 'shake', carId, path, reason: 'blocked', blocker: behind } }
+  }
   if (state.topplesLeft === 0) return { state, outcome: { kind: 'shake', carId, path, reason: 'no_topples' } }
 
   const cars = state.cars.map((c) => (row.includes(c) ? { ...c, ...nextCell(c, car.dir) } : c))
@@ -77,8 +84,8 @@ function findDeparture(slots: GameState['slots'], queue: GameState['queue'], pic
   return null
 }
 
-/** The unbroken row of crosswise cars starting at `start`, or null if it cannot move one cell along `dir`. */
-function findToppleRow(state: GameState, start: Cell, dir: Dir): Car[] | null {
+/** The unbroken row of crosswise cars starting at `start`, which can be empty, and the cell right behind it. */
+function findToppleRow(state: GameState, start: Cell, dir: Dir): { row: Car[]; behind: Cell } {
   const row: Car[] = []
   let cell = start
   let car = carAt(state, cell)
@@ -87,7 +94,7 @@ function findToppleRow(state: GameState, start: Cell, dir: Dir): Car[] | null {
     cell = nextCell(cell, dir)
     car = carAt(state, cell)
   }
-  return row.length > 0 && isFree(state, cell) ? row : null
+  return { row, behind: cell }
 }
 
 function nextCell({ row, col }: Cell, dir: Dir): Cell {

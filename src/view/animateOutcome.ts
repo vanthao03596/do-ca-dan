@@ -45,7 +45,10 @@ export function animateOutcome(
     board.render(after, layout)
     hud.render(after, layout)
     // After the last render, which would stop the flash.
-    if (outcome.kind === 'shake' && outcome.reason === 'no_topples') hud.flashTopples()
+    if (outcome.kind === 'shake') {
+      if (outcome.reason === 'blocked') board.flashBlocker(outcome.blocker)
+      else hud.flashTopples()
+    }
     onDone()
   }
   const stage: Stage = { scene, board, hud, before, layout, finish }
