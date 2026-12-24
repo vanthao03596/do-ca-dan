@@ -56,7 +56,7 @@ Chú giữ xe là người hướng dẫn: chân dung ở bên trái, câu nói 
 | 2 | Xe này bị chặn. Nhấn giữ để xem trước nó sẽ húc đổ những xe nào. | Xe của M-02, có vòng tròn đầy dần | Xem trước một xe bất kỳ, hoặc đã làm đổ |
 | 2 | Giờ chạm để húc: cả hàng đổ sang một ô. Mỗi màn được đổ 3 lần. | Cùng xe đó | Đã làm đổ |
 
-- Làm xong một bước thì chú giữ xe cười và nói "Đúng rồi!" tới khi hoạt ảnh xong, rồi mới sang câu sau.
+- Làm xong một bước thì chú giữ xe cười và nói "Đúng rồi!" tới khi hoạt ảnh xong, rồi mới sang câu sau. Không khen khi nước đó làm thua, hoặc khi đang dạy ghép màu mà xe ra không có khách nào lên.
 - Người chơi đi nước khác vẫn được. Nếu xe đang chỉ không còn làm được việc đó thì cả câu lẫn bàn tay biến mất.
 - Cú đổ theo chỉ dẫn vẫn không tính vào sao (M-03). Từ màn 3 không chỉ gì (M-04).
 - Lùi lại hay chơi lại thì chỉ dẫn hiện lại theo đúng thế cờ.

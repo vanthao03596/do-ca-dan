@@ -1,4 +1,4 @@
-<!-- Bản chụp ngày 2026-12-24 (rev 26) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
+<!-- Bản chụp ngày 2026-12-24 (rev 37) của https://claude.ai/artifact/QUjHNqvcujUPxGtvdNWAsP. Sửa ở tài liệu gốc rồi chụp lại. -->
 
 # Đổ Cả Dàn: tài liệu yêu cầu game
 
@@ -25,7 +25,7 @@ Bản thử chỉ trả lời một câu: **người chơi có coi cú đổ là
 
 | Mục tiêu | Cách đo | Ngưỡng đạt |
 | --- | --- | --- |
-| Hiểu luật không cần giải thích | Số người tự qua màn 1 và 2 | Ít nhất 8/10 người |
+| Hiểu luật không cần giải thích | Số người tự qua màn 1 và 2, không có người giải thích. Chỉ dẫn trong game thì được. | Ít nhất 8/10 người |
 | Cú đổ gây cười | Người quan sát ghi phản ứng ở cú đổ đầu tiên | Ít nhất 6/10 người |
 | Cú đổ thành nước đi | Số người cố tình làm đổ để mở đường ở màn 3 hoặc 4 | Ít nhất 6/10 người |
 | Thua thấy công bằng | Hỏi sau khi thua: “vì sao bạn thua?” | Ít nhất 7/10 người nói đúng lý do |
@@ -117,8 +117,8 @@ Năm màn dưới đây đều giải được, đã kiểm bằng hai chương 
 
 | Màn | Số xe | Số màu | Mức chuẩn (lần đổ) | Chạm bừa thắng | Biết nhìn màu thắng | Dạy người chơi điều gì |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 8 | 2 | 0 | 98% | 100% | Chạm xe, ghép màu khách |
-| 2 | 10 | 3 | 1 | 73% | 100% | Đổ để gỡ hai xe kẹt đối đầu, nhìn màu trước khi chạm |
+| 1 | 8 | 2 | 0 | 98% | 100% | Chạm xe, ghép màu khách, chỗ chờ |
+| 2 | 10 | 3 | 1 | 73% | 100% | Nhấn giữ để xem trước, đổ để gỡ hai xe kẹt đối đầu, nhìn màu trước khi chạm |
 | 3 | 12 | 3 | 1 | 34% | 62% | Đổ để mở đường, đổ sai hướng thì kẹt |
 | 4 | 14 | 4 | 1 | 21% | 51% | Giữ chỗ chờ, xe cần gấp bị chôn bên trong |
 | 5 | 16 | 4 | 2 | 0% | 16% | Kết hợp hai cú đổ với thứ tự khách |
@@ -128,20 +128,23 @@ Hai cột tỷ lệ là kết quả mô phỏng 3.000 lượt mỗi màn. “Bi�
 | Mã | Yêu cầu | Mức |
 | --- | --- | --- |
 | M-01 | Mọi màn phải qua chương trình giải trước khi đưa vào game. | Phải |
-| M-02 | Màn 2 chỉ tay vào xe màu B ở hàng 2, cột 6 (tính từ trên xuống, trái sang). Húc xe này làm đổ ba xe và màn vẫn thắng được. | Phải |
+| M-02 | Màn 2 dạy nhấn giữ để xem trước, rồi mới dạy làm đổ. Cả hai lần đều chỉ tay vào xe màu B ở hàng 2, cột 6 (tính từ trên xuống, trái sang). Húc xe này làm đổ ba xe và màn vẫn thắng được. | Phải |
 | M-03 | Cú đổ theo chỉ dẫn ở màn 2 không tính vào sao. | Phải |
 | M-04 | Từ màn 3 không còn chỉ dẫn, để xem người chơi có tự dùng cú đổ không. | Phải |
+| M-05 | Màn 1 chỉ dẫn chạm xe, ghép màu và chỗ chờ. | Phải |
 
 ## Giao diện và điều khiển
 
-Màn hình chơi có bốn vùng xếp từ trên xuống, để mắt đi theo đúng thứ tự suy nghĩ: khách cần màu gì, còn chỗ chờ không, xe nào ra được.
+Màn hình chơi có sáu vùng xếp từ trên xuống, để mắt đi theo đúng thứ tự suy nghĩ: khách cần màu gì, còn chỗ chờ không, xe nào ra được.
 
 | Vùng | Nội dung |
 | --- | --- |
+| Thanh trên | Số màn, số khách còn lại, số lượt đổ còn lại. |
 | Hàng khách | Hai khách đầu hàng đứng trước rào, màu sáng. Các khách sau đứng sau rào, tối dần, nhìn được ít nhất 6 người. |
 | Chỗ chờ | 3 ô, ô trống có viền nét đứt. Khi 2 ô đã có xe, ô còn lại nhấp nháy cảnh báo. |
+| Dải chỉ dẫn | Chỉ có ở màn 1 và 2: chú giữ xe và câu chỉ dẫn. Dải giữ chỗ suốt màn, để bãi xe không nhảy chỗ. |
 | Bãi xe | Lưới xe, chiếm khoảng 60% chiều cao màn hình. |
-| Thanh dưới | Số lượt đổ còn lại, nút chơi lại, số màn. |
+| Thanh dưới | Các nút: “?”, rung, tiếng, chơi lại. |
 
 | Mã | Yêu cầu | Mức |
 | --- | --- | --- |
@@ -149,8 +152,9 @@ Màn hình chơi có bốn vùng xếp từ trên xuống, để mắt đi theo 
 | G-02 | Vùng chạm của mỗi xe rộng tối thiểu 44 × 44 điểm, kể cả trên màn hình ngang 360 điểm. | Phải |
 | G-03 | Phản hồi hình ảnh xuất hiện trong 100 mili giây sau khi chạm. | Phải |
 | G-04 | Mỗi màu đi kèm một ký hiệu riêng trên mũ khách và trên xe, để người khó phân biệt màu vẫn chơi được. | Phải |
-| G-05 | Chỉ dẫn chỉ dùng hình bàn tay, không có đoạn chữ giải thích. | Phải |
+| G-05 | Chỉ dẫn gồm hình bàn tay và một câu ngắn của chú giữ xe, tối đa hai dòng, không chặn thao tác của người chơi. | Phải |
 | G-06 | Có nút tắt tiếng và tắt rung. | Nên |
+| G-07 | Nút “?” mở lại cách chơi bất cứ lúc nào. | Phải |
 
 ## Hình ảnh và âm thanh
 
@@ -165,6 +169,7 @@ Phong cách là hoạt hình chibi vui nhộn, vẽ true pixel 2D, góc nhìn ch
 | H-05 | Nhân vật và vật cản là thiết kế riêng, không vẽ lại nhân vật của game khác. | Phải |
 | H-06 | Sau cú đổ, chủ xe hoặc người đứng gần có một phản ứng hài, đổi ngẫu nhiên trong ít nhất 3 kiểu. | Nên |
 | H-07 | Mọi thứ trên màn hình, kể cả chữ và nút, dùng chung một cỡ pixel và một bảng màu. Lúc chạy không phóng, xoay hay làm mờ hình. | Phải |
+| H-08 | Không có mảng màu phẳng lớn: nền có chất liệu và gờ sáng tối, bảng có khung gỗ, nút nổi khối, xe và khách có bóng. Đồ vật trang trí chỉ đứng ngoài bãi và không phải vật cản. | Phải |
 
 ### Danh sách tài nguyên cho bản thử
 
@@ -173,8 +178,10 @@ Phong cách là hoạt hình chibi vui nhộn, vẽ true pixel 2D, góc nhìn ch
 | Xe | 1 mẫu xe × 4 màu × 4 hướng, tư thế đứng và tư thế ngã |
 | Khách | 1 mẫu × 4 màu mũ, dáng đứng chờ và dáng ngồi lái xe |
 | Vật cản | Xe nước mía, gốc cây, chó ngủ; mỗi thứ chiếm 1 ô |
-| Nền | Mặt bãi, vỉa hè, chỗ chờ sát lề |
-| Âm thanh | Nổ máy, chạy đi, còi, tiếng ngã nối tiếp, tiếng dựng xe, thắng, thua |
+| Nền | Mặt bãi, vỉa hè, chỗ chờ sát lề, ván gỗ của hai thanh, đồ vật quanh bãi |
+| Chỉ dẫn | Chú giữ xe bán thân: chỉ tay, nói, khen; bàn tay, vòng nhấn giữ |
+| Thanh, bảng, nút | Biểu tượng lượt đổ, đầu khách, dấu “?”; khung gỗ, nút bấm |
+| Âm thanh | Nổ máy, chạy đi, còi, tiếng ngã nối tiếp, tiếng dựng xe, thắng, thua, tiếng nói của chú giữ xe |
 
 Tiếng ngã của từng xe cao dần theo chiều dài hàng, để hàng càng dài nghe càng đã.
 
@@ -206,6 +213,7 @@ Với năm màn thử, mỗi lần kiểm tra ở T-05 duyệt nhiều nhất kh
 | Thắng | Thời gian, số lần đổ, số sao |
 | Chơi lại | Bấm giữa chừng hay sau khi thua |
 | Lùi lại | Số thứ tự của nước đi làm hỏng vừa được bỏ |
+| Mở hướng dẫn | Bấm lúc đang chơi, sau khi thua hay sau khi thắng |
 
 Mọi bản ghi đều kèm thời điểm, mã phiên và mã người thử. Mã người thử lấy từ đường dẫn, ví dụ `?player=7`.
 
@@ -213,18 +221,22 @@ Mọi bản ghi đều kèm thời điểm, mã phiên và mã người thử. M
 
 Mỗi ô cách nhau một dấu cách. Chữ cái là màu, ký hiệu `^ v < >` là hướng đầu xe, `.` là ô trống, `#` là vật cản. Trường `queue` là thứ tự khách, `par` là mức chuẩn.
 
+Trường `guide` là các bước chỉ dẫn của màn, màn không có thì bỏ trống. `say` là câu cần nói: `tap`, `match`, `slots`, `hold` hoặc `topple`. `row` và `col` là xe được chỉ tay, đếm từ 0.
+
 ```json
 {
   "config": { "slots": 3, "pickable": 2, "maxTopples": 3 },
   "levels": [
-    { "id": 1, "par": 0, "queue": "BABAABAB", "map": [
+    { "id": 1, "par": 0, "queue": "BABAABAB",
+      "guide": [{ "say": "tap", "row": 0, "col": 5 }, { "say": "match" }, { "say": "slots" }], "map": [
       ". . . . . B>",
       ". B^ A^ A^ . .",
       ". . . B^ . .",
       ". . B< . . .",
       ". . A< . . .",
       ". . A< . . ." ] },
-    { "id": 2, "par": 1, "queue": "BCBAACAABB", "map": [
+    { "id": 2, "par": 1, "queue": "BCBAACAABB",
+      "guide": [{ "say": "hold", "row": 1, "col": 5 }, { "say": "topple", "row": 1, "col": 5 }], "map": [
       ". . . . . .",
       "A< . Av Av Bv B<",
       "A< . . . . B<",
@@ -332,3 +344,9 @@ Rủi ro lớn nhất là người chơi không đoán được hàng xe sẽ d�
 | 24/12/2026 | Hàng khách | Hai khách đầu hàng đứng trước rào, thay cho vẽ to hơn. Theo H-07 thì không phóng hình. |
 | 24/12/2026 | Khách | Khách ngồi lái xe thay cho ngồi sau, vì trên xe không có tài xế. |
 | 24/12/2026 | Sự kiện cần ghi | Thêm sự kiện lùi lại, vì bản thử đã có nút quay về nước còn thắng được (K-06). |
+| 24/12/2026 | Các vùng màn hình | Thêm thanh trên và dải chỉ dẫn, thanh dưới chỉ còn các nút. Trước đó khó thấy ngay mình ở màn mấy, còn mấy khách, còn mấy lượt đổ. |
+| 24/12/2026 | G-05, M-02, M-05 | Chú giữ xe nói một câu ngắn kèm bàn tay, thay cho chỉ có bàn tay. Bàn tay khó dạy nhấn giữ và không nói được vì sao thua. |
+| 24/12/2026 | G-07, sự kiện cần ghi | Thêm nút “?” để ai quên luật thì xem lại, và sự kiện mở hướng dẫn để buổi thử biết ai đã xem lại. |
+| 24/12/2026 | H-08, tài nguyên | Thêm chất liệu, khối và bóng cho nền, bảng, nút, xe và khách, vì nhiều chỗ trông phẳng. |
+| 24/12/2026 | Mục tiêu hiểu luật | Ghi rõ là không có người giải thích, còn chỉ dẫn trong game thì được. Ngưỡng giữ nguyên. |
+| 24/12/2026 | Dữ liệu năm màn | Thêm trường guide, để đổi chỉ dẫn mà không phải sửa mã (T-02). |
