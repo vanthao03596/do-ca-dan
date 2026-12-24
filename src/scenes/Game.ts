@@ -25,7 +25,8 @@ import { PANEL_EDGE } from '../view/draw.ts'
 import { Feedback } from '../view/Feedback.ts'
 import { GuideView } from '../view/GuideView.ts'
 import type { GuideTarget } from '../view/GuideView.ts'
-import { HudView } from '../view/HudView.ts'
+import { HelpPanel } from '../view/HelpPanel.ts'
+import { DROP_TOUCHES_EVENT, HudView } from '../view/HudView.ts'
 import {
   carAtRelease, HOLD_MS, isIntended, LEVEL_GUARD_MS, parseStartParams, releaseAction,
 } from '../view/input.ts'
@@ -79,6 +80,7 @@ export class Game extends Phaser.Scene {
   private hud!: HudView
   private guide!: GuideView
   private overlay!: Overlay
+  private help!: HelpPanel
   private feedback!: Feedback
   private levelIndex!: number
   private attempt!: number
@@ -122,6 +124,9 @@ export class Game extends Phaser.Scene {
       onRestart: (downTime) => {
         if (this.isLevelReady(downTime)) this.restart()
       },
+      onHelp: (downTime) => {
+        if (this.isLevelReady(downTime)) this.openHelp()
+      },
       onExportLog: showLog ? exportLog : null,
       settings,
       onToggle: (key) => this.toggle(key),
@@ -133,6 +138,7 @@ export class Game extends Phaser.Scene {
     this.board = new BoardView(this)
     this.guide = new GuideView(this, config, wordsLayer, () => this.feedback.play('talk'))
     this.overlay = new Overlay(this)
+    this.help = new HelpPanel(this, config)
     this.startLevel(start.levelIndex, start.attempt)
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this)
@@ -177,9 +183,9 @@ export class Game extends Phaser.Scene {
     this.levelShownAt = performance.now()
   }
 
-  /** False for the second half of a double tap that started the level or went back in it. */
+  /** False for the second half of a double tap that started the level, went back in it or closed the help. */
   private isLevelReady(downTime: number): boolean {
-    return isIntended(downTime, this.levelShownAt, LEVEL_GUARD_MS)
+    return isIntended(downTime, Math.max(this.levelShownAt, this.help.closedAt), LEVEL_GUARD_MS)
   }
 
   private restart(): void {
@@ -189,6 +195,14 @@ export class Game extends Phaser.Scene {
 
   private rewind(): void {
     if (this.session.rewind()) this.showSession()
+  }
+
+  /** Nothing goes on behind the panel, and no finger that is down now does anything when it lifts. */
+  private openHelp(): void {
+    this.session.logHelp()
+    this.redraw()
+    this.events.emit(DROP_TOUCHES_EVENT)
+    this.help.open(this.layout)
   }
 
   private toggle(key: keyof Settings): void {
@@ -221,7 +235,7 @@ export class Game extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     // Only a mouse can still have a press here, when a second button goes down.
     this.releasePresses([pointer.id])
-    if (this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
+    if (this.help.isOpen || this.session.status.kind !== 'playing' || !this.isLevelReady(pointer.downTime)) return
     const carId = this.board.carAt(pointer.x, pointer.y)
     if (carId === null || [...this.presses.values()].some((press) => press.carId === carId)) return
     this.presses.set(pointer.id, { carId, downTime: pointer.downTime, seenAt: performance.now(), isHeld: false })
@@ -370,6 +384,12 @@ export class Game extends Phaser.Scene {
     // The event also fires when the size stays the same.
     if (width === this.drawnSize.width && height === this.drawnSize.height) return
 
+    this.redraw()
+    this.help.redraw(this.layout)
+  }
+
+  /** Draws the latest state in place of any animation or preview. A result panel or a hint that is up stays up. */
+  private redraw(): void {
     this.dropPresses()
     this.renderState()
     // Drawing stopped any animation, so its `onDone` will not come. It also removed the hand and the highlight.

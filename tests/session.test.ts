@@ -271,6 +271,26 @@ test('a deferred restart reports the situation when it was logged', () => {
   expect(events.find((e) => e.type === 'restart')).toMatchObject({ when: 'midgame' })
 })
 
+test.each([
+  ['playing', 3, []], ['lost', 3, [2, 0, 6, 7, 9]], ['won', 1, [0, 1, 2, 3, 4, 5, 6, 7]],
+])('logs that the player opened the help while %s', (during, levelId, ids) => {
+  const { session, events } = play(levelId, ids)
+  session.logHelp()
+  expect(last(events)).toEqual({ type: 'help', level: levelId, attempt: 1, during })
+})
+
+test('deferred help events report the situation when each was logged', () => {
+  const queue: (() => void)[] = []
+  const { session, events } = play(3, [2, 0, 6, 7], (fn) => queue.push(fn))
+  session.logHelp()
+  session.tap(9)
+  session.logHelp()
+  session.logRestart()
+  queue.forEach((fn) => fn())
+  expect(events.filter((e) => e.type === 'help')).toMatchObject([{ during: 'playing' }, { during: 'lost' }])
+  expect(events.slice(-3).map((e) => e.type)).toEqual(['lose', 'help', 'restart'])
+})
+
 test('measures the time to the winning tap, not to the deferred work', () => {
   const queue: (() => void)[] = []
   const events: GameEvent[] = []

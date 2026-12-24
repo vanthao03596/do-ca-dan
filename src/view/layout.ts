@@ -8,6 +8,9 @@ export interface Rect { x: number; y: number; width: number; height: number }
  */
 export interface Layout { top: Rect; queue: Rect; slots: Rect; hint: Rect | null; board: Rect; bar: Rect; cell: number }
 
+/** The part of a layout that says where the cells are. */
+export type Grid = Pick<Layout, 'board' | 'cell'>
+
 /** A waiting slot, in art pixels. Yard cells can be larger. */
 export const SLOT_SIZE = 48
 
@@ -67,11 +70,11 @@ export function computeLayout(
   }
 }
 
-export function cellCenter({ board, cell }: Layout, { row, col }: Cell): { x: number; y: number } {
+export function cellCenter({ board, cell }: Grid, { row, col }: Cell): { x: number; y: number } {
   return { x: board.x + (col + 0.5) * cell, y: board.y + (row + 0.5) * cell }
 }
 
-export function slotCenter({ slots }: Layout, slot: number, slotCount: number): { x: number; y: number } {
+export function slotCenter({ slots }: Pick<Layout, 'slots'>, slot: number, slotCount: number): { x: number; y: number } {
   const fromMiddle = slot - (slotCount - 1) / 2
   return {
     x: Math.floor(slots.x + slots.width / 2) + fromMiddle * SLOT_PITCH,

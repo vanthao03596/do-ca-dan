@@ -1,7 +1,7 @@
 import Phaser from 'phaser'
-import { COLORS, drawJoints, drawShadow, JOINTS, SHADES } from './draw.ts'
+import { addSlab, COLORS, drawJoints, drawShadow, JOINTS, SHADES } from './draw.ts'
 import { propFrame } from './frames.ts'
-import { propSpots, slabAt } from './ground.ts'
+import { propSpots } from './ground.ts'
 import type { Layout, Rect } from './layout.ts'
 
 /** The kerb of the street takes the last rows of the customer area, below the feet; its face lies on the road. */
@@ -52,9 +52,7 @@ export class Backdrop {
     for (let row = Math.floor((area.y - board.y) / cell); board.y + row * cell < bottom; row++) {
       for (let col = firstCol; board.x + col * cell < area.x + area.width; col++) {
         if (row >= 0 && row < rows && col >= 0 && col < cols) continue
-        const frame = slabAt(row, col, false)
-        const slab = this.scene.add.image(board.x + col * cell, board.y + row * cell, 'sprites', frame)
-        this.root.add(slab.setOrigin(0).setCrop(0, 0, cell, cell))
+        this.root.add(addSlab(this.scene, layout, { row, col }, false))
       }
     }
 

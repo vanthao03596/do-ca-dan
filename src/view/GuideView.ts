@@ -25,7 +25,7 @@ const BOB_MS = 450
 /** One round of the holding hand, in steps: up, then one for each part of the ring, then one more with it full. */
 const HOLD = { ms: 150, up: 3, steps: 3 + HOLD_FRAMES.length + 1 }
 /** From the fingertip to the middle of the ring, towards the hand. */
-const RING_OFFSET = 4
+export const RING_OFFSET = 4
 
 /** The parking guard who explains the game, and the hand that shows what he means. Touches pass through both. */
 export class GuideView {
@@ -126,7 +126,7 @@ export class GuideView {
   }
 
   private showBobbingHand(target: GuideTarget): void {
-    const hand = this.createHand(target)
+    const hand = createHand(this.scene, target)
     this.handLayer.add(hand)
     this.scene.tweens.add({
       targets: hand, y: target.y + target.side * HAND_BOB, duration: BOB_MS, ease: 'Sine.easeInOut',
@@ -136,7 +136,7 @@ export class GuideView {
 
   private showHoldingHand(target: GuideTarget): void {
     const { x, y, side } = target
-    const hand = this.createHand(target)
+    const hand = createHand(this.scene, target)
     const ring = this.scene.add.image(x, y + side * RING_OFFSET, 'sprites', HOLD_FRAMES[0]).setVisible(false)
     this.handLayer.add([ring, hand])
     let step = 0
@@ -152,9 +152,10 @@ export class GuideView {
       },
     })
   }
+}
 
-  private createHand({ x, y, side }: GuideTarget): Phaser.GameObjects.Image {
-    const hand = this.scene.add.image(x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
-    return hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : hand.height)
-  }
+/** A hand with its fingertip at the target. */
+export function createHand(scene: Phaser.Scene, { x, y, side }: GuideTarget): Phaser.GameObjects.Image {
+  const hand = scene.add.image(x, y, 'sprites', HAND_FRAME).setFlipY(side === -1)
+  return hand.setDisplayOrigin(FINGERTIP_X, side === 1 ? 0 : hand.height)
 }

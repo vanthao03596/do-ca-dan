@@ -21,6 +21,8 @@ export type GameEvent = { level: number; attempt: number } & (
   /** `move` is the number of the move that was undone, the bad one. */
   | { type: 'rewind'; move: number }
   | { type: 'restart'; when: 'midgame' | 'after_loss' | 'after_win' }
+  /** The player opened the help panel. */
+  | { type: 'help'; during: GameStatus['kind'] }
 )
 
 /** `defer` must run the functions in the order it got them, now or later. */
@@ -184,6 +186,12 @@ export class GameSession {
   logRestart(): void {
     const when = RESTART_WHEN[this.currentStatus.kind]
     this.deps.defer(() => this.emit({ type: 'restart', when }))
+  }
+
+  /** Only logs that the player opened the help. */
+  logHelp(): void {
+    const during = this.currentStatus.kind
+    this.deps.defer(() => this.emit({ type: 'help', during }))
   }
 
   private get guideFacts(): GuideFacts {

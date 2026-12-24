@@ -2,11 +2,11 @@ import Phaser from 'phaser'
 import type { TapOutcome } from '../rules/tap.ts'
 import type { Cell, Dir, GameState } from '../rules/types.ts'
 import { BIKE_LENGTH, BikeView } from './BikeView.ts'
-import { blink, COLORS, drawJoints, drawShadow, JOINTS, SHADES } from './draw.ts'
+import { addSlab, blink, COLORS, drawJoints, drawShadow, drawTrail, JOINTS, SHADES } from './draw.ts'
 import { ALERT_MARK_FRAME, bikeFrame, MARK_FRAME, obstacleFrame, REACTION_FRAMES } from './frames.ts'
 import type { ObstacleFrame } from './frames.ts'
-import { GROUND_Y, slabAt } from './ground.ts'
-import { cellCenter, edgeBar, trailSquares } from './layout.ts'
+import { GROUND_Y } from './ground.ts'
+import { cellCenter, edgeBar } from './layout.ts'
 import type { Layout } from './layout.ts'
 
 const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }
@@ -99,10 +99,8 @@ export class BoardView {
     }
     // From the nose of the car to outside the yard, or to whatever is in the way.
     const length = (outcome.path.length + 1) * cell - (outcome.kind === 'exit' ? 0 : BIKE_LENGTH / 2)
-    const trail = this.scene.add.graphics().fillStyle(COLORS.cream)
-    for (const square of trailSquares(ahead(BIKE_LENGTH / 2), ahead(length))) {
-      trail.fillRect(square.x, square.y, square.width, square.height)
-    }
+    const trail = this.scene.add.graphics()
+    drawTrail(trail, ahead(BIKE_LENGTH / 2), ahead(length))
 
     this.preview = this.scene.add.container(0, 0, trail)
     this.root.add(this.preview)
@@ -181,12 +179,11 @@ export class BoardView {
 
   /** One slab per cell, cut to its size. The joints come on top: a cut slab has lost its own edge. */
   private createGround({ rows, cols, obstacles }: GameState, layout: Layout): Phaser.GameObjects.Container {
-    const { board, cell } = layout
+    const { board } = layout
     const ground = this.scene.add.container()
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
-        const slab = this.scene.add.image(board.x + col * cell, board.y + row * cell, 'sprites', slabAt(row, col, true))
-        ground.add(slab.setOrigin(0).setCrop(0, 0, cell, cell))
+        ground.add(addSlab(this.scene, layout, { row, col }, true))
       }
     }
     const edges = this.scene.add.graphics()

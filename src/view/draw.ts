@@ -1,6 +1,9 @@
 import type Phaser from 'phaser'
 import palette from '../../art/palette.json'
-import type { Layout, Rect } from './layout.ts'
+import type { Cell } from '../rules/types.ts'
+import { slabAt } from './ground.ts'
+import { SLOT_SIZE, trailSquares } from './layout.ts'
+import type { Grid, Rect } from './layout.ts'
 
 const [BUTTON_WALL, BUTTON_LOW, BUTTON_HIGH] = palette.B.map(toNumber)
 const [YARD_DARK, YARD, YARD_LIGHT, YARD_SHADE] = palette.yard.map(toNumber)
@@ -19,6 +22,8 @@ export const COLORS = {
   kerbFace: YARD_SHADE,
   wood: WOOD,
   alert: toNumber(palette.alert[0]),
+  /** For what is there but not in use. */
+  calm: METAL_DARK,
 }
 
 export type Ground = 'yard' | 'road' | 'pavement'
@@ -48,6 +53,11 @@ const BUTTON_COLORS: Record<ButtonLook, { wall: number; low: number; high: numbe
 const BUTTON_CORNER = 3
 /** The wall below the face of a button that is not pressed. */
 const WALL_HEIGHT = 4
+
+/** The dashes around a waiting slot. */
+const DASH = { length: 3, thickness: 2 }
+/** Of a standing customer. */
+export const CUSTOMER_SHADOW = { width: 20, height: 5 }
 
 /** From the outside of a panel to its dark face. */
 export const PANEL_EDGE = 6
@@ -118,9 +128,23 @@ export function drawShadow(
   }
 }
 
+/** The slab of one cell, cut to the cell and to `area` if there is one. */
+export function addSlab(
+  scene: Phaser.Scene, { board, cell }: Grid, { row, col }: Cell, isInside: boolean, area?: Rect,
+): Phaser.GameObjects.Image {
+  const x = board.x + col * cell
+  const y = board.y + row * cell
+  const left = area ? Math.max(area.x - x, 0) : 0
+  const top = area ? Math.max(area.y - y, 0) : 0
+  const right = area ? Math.min(area.x + area.width - x, cell) : cell
+  const bottom = area ? Math.min(area.y + area.height - y, cell) : cell
+  return scene.add.image(x, y, 'sprites', slabAt(row, col, isInside))
+    .setOrigin(0).setCrop(left, top, right - left, bottom - top)
+}
+
 /** The edges of all slabs in `area`, on the grid of the yard. Each is lit from the top left. */
 export function drawJoints(
-  g: Phaser.GameObjects.Graphics, area: Rect, { board, cell }: Layout, { light, dark }: { light: number; dark: number },
+  g: Phaser.GameObjects.Graphics, area: Rect, { board, cell }: Grid, { light, dark }: { light: number; dark: number },
 ): void {
   const right = area.x + area.width
   const bottom = area.y + area.height
@@ -132,6 +156,28 @@ export function drawJoints(
   }
   lines(light, 0)
   lines(dark, cell - 1)
+}
+
+/** The way of a bike, straight across or straight up and down. */
+export function drawTrail(
+  g: Phaser.GameObjects.Graphics, from: { x: number; y: number }, to: { x: number; y: number },
+): void {
+  g.fillStyle(COLORS.cream)
+  for (const { x, y, width, height } of trailSquares(from, to)) g.fillRect(x, y, width, height)
+}
+
+/** The dashed frame of a waiting slot around `x`, `y`. All four corners are closed. */
+export function drawSlotFrame(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  const { length, thickness } = DASH
+  const left = x - SLOT_SIZE / 2
+  const top = y - SLOT_SIZE / 2
+  const far = SLOT_SIZE - thickness
+  g.fillStyle(COLORS.cream)
+  for (let start = 0; start < SLOT_SIZE; start += 2 * length) {
+    g.fillRect(left + start, top, length, thickness).fillRect(left + start, top + far, length, thickness)
+    g.fillRect(left, top + start, thickness, length).fillRect(left + far, top + start, thickness, length)
+  }
+  g.fillRect(left + far, top + far, thickness, thickness)
 }
 
 /**
