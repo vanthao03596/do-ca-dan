@@ -1,0 +1,22 @@
+Create exactly ONE wide landscape image (3:2).
+
+Three images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match: the size of the pixels, the very dark warm brown outline (#43130f), never black, the few flat tones per colour, the clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: potted plants and street signs of a top-down pixel-art game, enlarged. Take from it only the manner: how few pixels make a readable little street object with depth. Do NOT copy any plant, sign or object from it.
+
+The THIRD image is a STYLE reference only: the streets of another pixel-art game. Take from it only the manner. Do NOT copy anything from it.
+
+Draw FIVE separate small objects from a Vietnamese street, in one row, standing on the same invisible ground line, far apart from each other, each seen from the front and slightly from above like the scooter:
+1. a round glazed ceramic pot, blue-free, warm brown, with a small kumquat bush: olive green leaves and a few little orange fruits;
+2. a low red plastic stool with a glass of iced tea standing on it;
+3. an orange traffic cone with two cream bands and a dark square foot;
+4. a white foam box used as a planter, full of green herbs;
+5. a small stack of two old scooter tyres with a cream-coloured broom leaning on it.
+
+All five are about as tall as each other. Each one is built from the same size of blocks and is about 30 blocks tall and at most 30 blocks wide. Every object ends in a crisp, closed dark outline (#43130f) one block thick.
+
+It is real pixel art, built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. Flat tones only: no dithering, no gradients, no soft edges, no blur, no detail smaller than one block. No text, no letters, no logo.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside, with no shadow, no floor, no glow and no magenta or pink-purple on the figure itself. Nothing else is in the picture.

@@ -23,6 +23,16 @@ REFS = {
                 'aW1hZ2UvMjIxNzk2OC8xMzEyMjEwMS5wbmc=/original/DPvbPG.png', (265, 0, 333, 190), 5),
     'cho': ('https://pixelcave.itch.io/animated-corgi-sprite',
             'aW1nLzQ5MjcwODcucG5n/original/OiAZy%2F.png', (225, 370, 400, 485), 5),
+    'chan-dung': ('https://aquumgifts.itch.io/cozy-space-portraits',
+                  'aW1hZ2UvNTEwMzM5MS8zMDU1MTkxOS5wbmc=/original/2PP5%2Fn.png', (640, 90, 1200, 440), 2),
+    'bieu-tuong': ('https://craftretro.itch.io/16x16-pixel-art-ui-hud-icons',
+                   'aW1nLzM0MDk5MDgwLnBuZw==/original/GAk5Ju.png', (0, 78, 630, 380), 2),
+    'khung-nut': ('https://coppercrumb.itch.io/cozy-ui-starter',
+                  'aW1hZ2UvNTUwOTIxMy8zMzIzMjc3OS5wbmc=/original/sxOJ%2BC.png', (0, 20, 1280, 520), 1),
+    'mat-duong': ('https://harning.itch.io/pixel-city-streets',
+                  'aW1nLzMxMDAyNjU2LmdpZg==/original/vyWNeJ.gif', (290, 24, 640, 396), 3),
+    'cay-canh': ('https://hedi-dev-studio.itch.io/city-street-top-down-tileset',
+                 'aW1hZ2UvMjYxMTA3NS8xNTU1MjE4MS5wbmc=/original/jy0TSC.png', (880, 310, 1520, 800), 2),
 }
 
 cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

@@ -1,0 +1,15 @@
+Create exactly ONE square image (1024x1024).
+
+Two images are attached.
+
+The FIRST image is a finished sprite of the same game, a chubby blue scooter, enlarged. It is the standard to match: the size of the pixels, the very dark warm brown outline (#43130f), never black, the few flat tones per colour, the clean chunky highlights, light from above. Do NOT draw the scooter.
+
+The SECOND image is a STYLE reference only: panels and buttons of a cosy pixel-art game, enlarged. Take from it only the manner: frames with thickness, a light top edge, a dark lower edge, small corner pieces. Do NOT copy any panel, button, icon or colour from it.
+
+Draw ONE empty square panel for the game's messages: a dark school slate in a sturdy wooden frame, seen straight from the front. The slate is flat and very dark violet-brown #2b212d, with one darker line along its top inner edge, as if it lay a little deeper than the frame. The frame is warm reddish brown wood (#823216, #ae552e), exactly 6 blocks thick on all four sides, with a dark outline (#43130f) one block thick outside and inside, a light line on its top edge and a darker line on its lower edge. The four corners are rounded by two blocks and each has one small round light metal nail (#b9b6b6). The frame is perfectly straight and symmetrical, and each side looks the same along its whole length. Nothing is written or drawn on the slate.
+
+Draw it ONCE, centred, exactly square, with empty margin on every side. The panel is exactly 48 blocks wide and 48 blocks tall.
+
+It is real pixel art, built from square pixel blocks, each block clearly visible and all the same size, with sharp edges between the blocks. Flat tones only: no dithering, no gradients, no soft edges, no blur, no detail smaller than one block. No text, no letters, no logo.
+
+The background is one perfectly flat pure magenta (#FF00FF) everywhere outside, with no shadow, no floor, no glow and no magenta or pink-purple on the figure itself.
