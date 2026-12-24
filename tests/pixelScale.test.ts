@@ -17,7 +17,7 @@ test('gives up even pixels when they would make a cell too small to touch', () =
 })
 
 test('shrinks to fit a screen lower than the smallest layout', () => {
-  expect(pixelScale(640, 360, 2).height).toBe(500)
+  expect(pixelScale(640, 360, 2).height).toBe(524)
 })
 
 // 1080 screen pixels are 411.43 points, which browsers may report as 411.

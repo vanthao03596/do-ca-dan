@@ -2,8 +2,11 @@ import type { Cell } from '../rules/types.ts'
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
-/** `board` is exactly the grid; the other areas are as wide as the content. */
-export interface Layout { queue: Rect; slots: Rect; board: Rect; bar: Rect; cell: number }
+/**
+ * `board` is exactly the grid; the other areas are as wide as the content.
+ * `hint` is the strip for the guide's words, null in a level without a guide.
+ */
+export interface Layout { top: Rect; queue: Rect; slots: Rect; hint: Rect | null; board: Rect; bar: Rect; cell: number }
 
 /** A waiting slot, in art pixels. Yard cells can be larger. */
 export const SLOT_SIZE = 48
@@ -17,8 +20,10 @@ const BEAM_REACH = 28
 
 const MAX_CONTENT_WIDTH = 404
 const SIDE_MARGIN = 6
+const TOP_HEIGHT = 24
 const QUEUE_HEIGHT = 56
 const SLOTS_HEIGHT = 56
+const HINT_HEIGHT = 52
 const BAR_HEIGHT = 48
 const MAX_CELL = 56
 /** Distance between the centres of two neighbouring slots. */
@@ -30,10 +35,14 @@ const TRAIL_SQUARE = 4
 const EDGE_BAR = 4
 
 /** Takes the canvas size from `pixelScale`. Every position it leads to is a whole art pixel. */
-export function computeLayout(width: number, height: number, rows: number, cols: number): Layout {
+export function computeLayout(
+  width: number, height: number, rows: number, cols: number, hasHint = false,
+): Layout {
   const contentWidth = Math.min(width, MAX_CONTENT_WIDTH)
   const x = Math.floor((width - contentWidth) / 2)
-  const yardY = QUEUE_HEIGHT + SLOTS_HEIGHT
+  const slotsY = TOP_HEIGHT + QUEUE_HEIGHT
+  const hintY = slotsY + SLOTS_HEIGHT
+  const yardY = hintY + (hasHint ? HINT_HEIGHT : 0)
   const barY = height - BAR_HEIGHT
   const yardHeight = barY - yardY
 
@@ -42,8 +51,10 @@ export function computeLayout(width: number, height: number, rows: number, cols:
   const cell = 2 * Math.floor(room / 2)
   const board = { width: cell * cols, height: cell * rows }
   return {
-    queue: { x, y: 0, width: contentWidth, height: QUEUE_HEIGHT },
-    slots: { x, y: QUEUE_HEIGHT, width: contentWidth, height: SLOTS_HEIGHT },
+    top: { x, y: 0, width: contentWidth, height: TOP_HEIGHT },
+    queue: { x, y: TOP_HEIGHT, width: contentWidth, height: QUEUE_HEIGHT },
+    slots: { x, y: slotsY, width: contentWidth, height: SLOTS_HEIGHT },
+    hint: hasHint ? { x, y: hintY, width: contentWidth, height: HINT_HEIGHT } : null,
     board: {
       x: Math.floor((width - board.width) / 2),
       y: yardY + Math.floor((yardHeight - board.height) / 2),

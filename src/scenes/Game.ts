@@ -277,9 +277,9 @@ export class Game extends Phaser.Scene {
     if (!this.isResultAnnounced) this.feedback.play(status.kind === 'won' ? 'win' : 'lose')
     this.isResultAnnounced = true
 
-    const { slots, bar } = this.layout
+    const { queue, slots, bar } = this.layout
     const slotsBottom = slots.y + slots.height
-    const top = { ...slots, y: 0, height: slotsBottom }
+    const aboveYard = { ...queue, height: slotsBottom - queue.y }
     const yard = { ...slots, y: slotsBottom, height: bar.y - slotsBottom }
     const restart = { label: TEXT.restart, onTap: () => this.restart() }
 
@@ -290,7 +290,7 @@ export class Game extends Phaser.Scene {
       if (isStuck) this.board.highlightCars()
       else this.hud.highlightSlots()
       this.overlay.show({
-        area: isStuck ? top : yard,
+        area: isStuck ? aboveYard : yard,
         title: TEXT.lost,
         detail: lossMessage(status.reason, config),
         buttons: this.session.canRewind
@@ -326,10 +326,11 @@ export class Game extends Phaser.Scene {
     const { state } = this.session
     const { width, height } = this.scale
     this.drawnSize = { width, height }
-    this.layout = computeLayout(width, height, state.rows, state.cols)
+    const { id, guide } = levels[this.levelIndex]
+    this.layout = computeLayout(width, height, state.rows, state.cols, guide !== undefined)
     this.backdrop.render(this.layout, width, height)
     this.board.render(state, this.layout)
-    this.hud.render(state, this.layout, levels[this.levelIndex].id)
+    this.hud.render(state, this.layout, id)
   }
 }
 

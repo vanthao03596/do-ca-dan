@@ -137,11 +137,13 @@ function playDepartures(stage: Stage, { departures }: Outcome<'exit'>, convoyAt:
 }
 
 /** Over the fence and onto the seat, where the head is then exactly that of the sitting picture. */
-function playHop({ scene }: Stage, customer: Phaser.GameObjects.Image, bike: BikeView, onComplete: () => void): void {
+function playHop(
+  { scene, layout }: Stage, customer: Phaser.GameObjects.Image, bike: BikeView, onComplete: () => void,
+): void {
   const { x, y } = bike.riderTop
   const { height } = customer
-  // Those behind the fence stand close to the top of the canvas.
-  const rise = Math.min(HOP_RISE, customer.y - height)
+  // Those behind the fence stand close to the top bar.
+  const rise = Math.min(HOP_RISE, customer.y - height - layout.queue.y)
   // It may still bob.
   scene.tweens.killTweensOf(customer)
   customer.clearTint().setToTop()
