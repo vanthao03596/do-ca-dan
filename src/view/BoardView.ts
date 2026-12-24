@@ -3,7 +3,7 @@ import type { TapOutcome } from '../rules/tap.ts'
 import type { Car, Dir, GameState } from '../rules/types.ts'
 import { cellCenter } from './layout.ts'
 import type { Layout } from './layout.ts'
-import { drawSymbol, OBSTACLE_COLOR, PALETTE, YARD_COLOR } from './palette.ts'
+import { ALERT_COLOR, drawSymbol, OBSTACLE_COLOR, PALETTE, YARD_COLOR } from './palette.ts'
 
 const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.PI, '^': -Math.PI / 2 }
 
@@ -20,6 +20,7 @@ export class BoardView {
   private layout!: Layout
   private pressedId: number | null = null
   private preview: Phaser.GameObjects.Container | null = null
+  private hand: Phaser.GameObjects.Graphics | null = null
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene
@@ -32,6 +33,7 @@ export class BoardView {
     this.root.removeAll(true)
     this.cars.clear()
     this.preview = null
+    this.hand = null
     this.layout = layout
 
     this.root.add(this.createGround(state, layout))
@@ -110,6 +112,36 @@ export class BoardView {
     for (const view of this.cars.values()) view.setVisible(true)
   }
 
+  /** Outlines every car still in the yard. Lasts until the next `render`. */
+  highlightCars(): void {
+    const size = this.layout.cell * 0.92
+    const marks = this.scene.add.graphics().lineStyle(6, ALERT_COLOR)
+    for (const { x, y } of this.cars.values()) {
+      marks.strokeRoundedRect(x - size / 2, y - size / 2, size, size, size * 0.2)
+    }
+    this.root.add(marks)
+  }
+
+  /** Points a bobbing hand at a car, or removes it. Any `render` removes it too. Touches pass through it. */
+  showHand(carId: number | null): void {
+    if (this.hand) this.scene.tweens.killTweensOf(this.hand)
+    this.hand?.destroy()
+    this.hand = null
+    const car = carId === null ? undefined : this.car(carId)
+    if (!car) return
+
+    const { cell } = this.layout
+    // From below, unless that would cover another car.
+    const side = this.carAt(car.x, car.y + cell) === null ? 1 : -1
+    // The fingertip never gets closer than the edge of the car, so the symbol and the arrow stay clear.
+    const y = car.y + side * (BODY_SIZE / 2) * cell
+    this.hand = createHand(this.scene, car.x, y, cell).setRotation(side === 1 ? 0 : Math.PI)
+    this.root.add(this.hand)
+    this.scene.tweens.add({
+      targets: this.hand, y: y + side * 0.14 * cell, duration: 450, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
+    })
+  }
+
   private createGround(state: GameState, layout: Layout): Phaser.GameObjects.Graphics {
     const { board, cell } = layout
     const ground = this.scene.add.graphics()
@@ -143,4 +175,30 @@ export function createCar(
   arrow.fillStyle(0xffffff).fillTriangle(size * 0.46, 0, size * 0.3, -size * 0.2, size * 0.3, size * 0.2)
   arrow.setRotation(ARROW_ANGLE[car.dir])
   return scene.add.container(x, y, [body, arrow])
+}
+
+/** Draws a hand below (x, y), with its index finger pointing up at that point. */
+function createHand(scene: Phaser.Scene, x: number, y: number, cell: number): Phaser.GameObjects.Graphics {
+  const hand = scene.add.graphics({ x, y })
+  const line = cell * 0.03
+  // Left, top, width and height in cells: index finger, three folded fingers, thumb, palm.
+  const parts = [
+    [-0.09, 0, 0.18, 0.55], [0.07, 0.27, 0.15, 0.3], [0.2, 0.3, 0.14, 0.3], [0.32, 0.34, 0.12, 0.26],
+    [-0.25, 0.38, 0.15, 0.3], [-0.2, 0.45, 0.64, 0.33],
+  ]
+  const draw = (color: number, grow: number) => {
+    hand.fillStyle(color)
+    for (const [left, top, width, height] of parts) {
+      const w = width * cell + 2 * grow
+      const h = height * cell + 2 * grow
+      hand.fillRoundedRect(left * cell - grow, top * cell - grow, w, h, Math.min(w, h, cell * 0.24) / 2)
+    }
+  }
+  // The dark outline first, moved down by its own width so that it does not touch the car.
+  hand.translateCanvas(0, line)
+  draw(0x14181f, line)
+  draw(0xffffff, 0)
+  hand.lineStyle(line, 0x14181f)
+  for (const left of [0.08, 0.21, 0.33]) hand.lineBetween(left * cell, 0.38 * cell, left * cell, 0.54 * cell)
+  return hand
 }

@@ -10,12 +10,17 @@ import { HudView } from '../view/HudView.ts'
 import { carAtRelease, HOLD_MS, parseStartParams, releaseAction } from '../view/input.ts'
 import { computeLayout } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
+import { lossMessage } from '../view/messages.ts'
+import { Overlay } from '../view/Overlay.ts'
 
 /** Long enough for a tap to show on screen before the solver runs. */
 const DEFER_MS = 250
+const LOG_FILE = 'do-ca-dan-log.json'
+/** Browsers may still read the file for a while after the click, for example while they ask the player. */
+const EXPORT_URL_MS = 60_000
 
 const { config, levels } = parseLevels(levelData)
-const { levelIndex, showLog } = parseStartParams(window.location.search, levels.length)
+const { levelIndex: startLevelIndex, showLog } = parseStartParams(window.location.search, levels.length)
 
 // One log and one queue for the page: a scene restart must neither lose nor repeat events.
 const log = createEventLog(openStorage(), createSessionId(), Date.now)
@@ -26,6 +31,9 @@ export class Game extends Phaser.Scene {
   private session!: GameSession
   private board!: BoardView
   private hud!: HudView
+  private overlay!: Overlay
+  private levelIndex!: number
+  private attempt!: number
   private layout!: Layout
   private drawnSize = { width: 0, height: 0 }
   private isAnimating = false
@@ -37,20 +45,14 @@ export class Game extends Phaser.Scene {
   }
 
   create() {
-    this.session = new GameSession(levels[levelIndex], config, 1, {
-      emit: log.append,
-      now: Date.now,
-      defer: deferred.defer,
-    })
-    this.isAnimating = false
-    this.press = null
     this.hud = new HudView(this, {
-      onRestart: () => {},
-      onExportLog: showLog ? () => {} : null,
+      onRestart: () => this.restart(),
+      onExportLog: showLog ? exportLog : null,
     })
     // Above the HUD, so that a car stays visible while it drives to its slot.
     this.board = new BoardView(this)
-    this.renderState()
+    this.overlay = new Overlay(this)
+    this.startLevel(startLevelIndex, 1)
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this)
     this.input.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this)
@@ -59,6 +61,26 @@ export class Game extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this)
     })
+  }
+
+  /** Drops everything of the game before it, at any moment. */
+  private startLevel(levelIndex: number, attempt: number): void {
+    this.levelIndex = levelIndex
+    this.attempt = attempt
+    this.session = new GameSession(levels[levelIndex], config, attempt, {
+      emit: log.append,
+      now: Date.now,
+      defer: deferred.defer,
+    })
+    this.dropPress()
+    this.overlay.hide()
+    this.renderState()
+    this.onSettled()
+  }
+
+  private restart(): void {
+    this.session.logRestart()
+    this.startLevel(this.levelIndex, this.attempt + 1)
   }
 
   /** Shows the preview once the press is long enough. It is drawn on the latest state, so animations end first. */
@@ -108,9 +130,49 @@ export class Game extends Phaser.Scene {
     animateOutcome(this, this.board, this.hud, result, this.layout, () => this.onSettled())
   }
 
-  /** Runs once after the last animation, when the latest state is on screen. A newer tap replaces the wait. */
+  /**
+   * Runs when the latest state has just been drawn and nothing moves: once after the last animation,
+   * after a resize and at the start of a level. A newer tap replaces the wait.
+   */
   private onSettled(): void {
     this.isAnimating = false
+    this.board.showHand(this.session.guideCarId)
+    this.showResult()
+  }
+
+  /** The panel stays clear of whatever caused the loss, which gets a red outline. */
+  private showResult(): void {
+    const { status, stars } = this.session
+    if (status.kind === 'playing') return
+
+    const { slots, bar } = this.layout
+    const slotsBottom = slots.y + slots.height
+    const top = { ...slots, y: 0, height: slotsBottom }
+    const yard = { ...slots, y: slotsBottom, height: bar.y - slotsBottom }
+    const restart = { label: 'Chơi lại', onTap: () => this.restart() }
+
+    if (status.kind === 'lost') {
+      const isStuck = status.reason === 'stuck'
+      if (isStuck) this.board.highlightCars()
+      else this.hud.highlightSlots()
+      this.overlay.show({
+        area: isStuck ? top : yard,
+        title: 'Thua rồi',
+        detail: lossMessage(status.reason, config),
+        buttons: [restart],
+      })
+      return
+    }
+
+    const isLastLevel = this.levelIndex === levels.length - 1
+    this.overlay.show({
+      area: yard,
+      title: isLastLevel ? 'Hết màn rồi!' : `Qua màn ${levels[this.levelIndex].id}`,
+      detail: '★'.repeat(stars ?? 0).padEnd(3, '☆'),
+      buttons: isLastLevel
+        ? [{ label: 'Chơi lại từ màn 1', onTap: () => this.startLevel(0, 1) }]
+        : [{ label: 'Màn tiếp', onTap: () => this.startLevel(this.levelIndex + 1, 1) }, restart],
+    })
   }
 
   private onResize(): void {
@@ -120,8 +182,8 @@ export class Game extends Phaser.Scene {
 
     this.dropPress()
     this.renderState()
-    // Drawing stopped the animation, so its `onDone` will not come.
-    if (this.isAnimating) this.onSettled()
+    // Drawing stopped any animation, so its `onDone` will not come. It also removed the hand and the highlight.
+    this.onSettled()
   }
 
   private renderState(): void {
@@ -130,8 +192,20 @@ export class Game extends Phaser.Scene {
     this.drawnSize = { width, height }
     this.layout = computeLayout(width, height, state.rows, state.cols)
     this.board.render(state, this.layout)
-    this.hud.render(state, this.layout, levels[levelIndex].id)
+    this.hud.render(state, this.layout, levels[this.levelIndex].id)
   }
+}
+
+/** Needs neither the clipboard nor sharing: both are missing on plain HTTP, which phone tests use. */
+function exportLog(): void {
+  // Events of the last taps may still be waiting.
+  deferred.flush()
+  const url = URL.createObjectURL(new Blob([log.toJson()], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = LOG_FILE
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), EXPORT_URL_MS)
 }
 
 /** Null when the browser blocks storage: even reading the property can throw. */

@@ -3,7 +3,7 @@ import type { Color, GameState } from '../rules/types.ts'
 import { createCar } from './BoardView.ts'
 import { customerSpot, slotCenter, slotSize } from './layout.ts'
 import type { Layout, Rect } from './layout.ts'
-import { drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
+import { ALERT_COLOR, drawSymbol, PALETTE, YARD_COLOR } from './palette.ts'
 
 export interface HudHandlers {
   onRestart: () => void
@@ -11,7 +11,7 @@ export interface HudHandlers {
   onExportLog: (() => void) | null
 }
 
-const FONT = { fontFamily: 'Arial, sans-serif', color: '#ffffff', padding: { x: 2, y: 6 } }
+export const FONT = { fontFamily: 'Arial, sans-serif', color: '#ffffff', padding: { x: 2, y: 6 } }
 /** 96 is 48 points on a 360-point screen; a touch area must be at least 44. */
 const BUTTON = { width: 172, height: 96, gap: 16 }
 const BAR_MARGIN = 24
@@ -25,6 +25,8 @@ export class HudView {
   private slotCars: (Phaser.GameObjects.Container | undefined)[] = []
   private customers: Phaser.GameObjects.Container[] = []
   private topplesText!: Phaser.GameObjects.Text
+  private state!: GameState
+  private layout!: Layout
   private levelNumber = 1
 
   constructor(scene: Phaser.Scene, handlers: HudHandlers) {
@@ -35,6 +37,8 @@ export class HudView {
 
   /** Throws away everything drawn or moving and draws `state` again. Keeps the level number if none is given. */
   render(state: GameState, layout: Layout, levelNumber = this.levelNumber): void {
+    this.state = state
+    this.layout = layout
     this.levelNumber = levelNumber
     this.scene.tweens.killTweensOf(this.root.list)
     this.root.removeAll(true)
@@ -60,6 +64,21 @@ export class HudView {
       targets: this.topplesText, alpha: 0.2, duration: 90, yoyo: true, repeat: 2,
       onComplete: () => this.topplesText.setColor(FONT.color),
     })
+  }
+
+  /** Outlines the waiting slots and the customers who can be picked up. Lasts until the next `render`. */
+  highlightSlots(): void {
+    const { slots, pickable } = this.state
+    const marks = this.scene.add.graphics().lineStyle(6, ALERT_COLOR)
+    const size = slotSize(this.layout, slots.length)
+    slots.forEach((_, slot) => {
+      const { x, y } = slotCenter(this.layout, slot, slots.length)
+      marks.strokeRect(x - size / 2, y - size / 2, size, size)
+    })
+    this.customers.slice(0, pickable).forEach(({ x, y }, index) => {
+      marks.strokeCircle(x, y, customerSpot(this.layout, index, pickable).size / 2 + 2)
+    })
+    this.root.add(marks)
   }
 
   private renderCustomers({ queue, pickable }: GameState, layout: Layout): void {
@@ -122,22 +141,28 @@ export class HudView {
     const x = bar.x + bar.width - BAR_MARGIN - width
     const y = middle - height / 2
     const { onRestart, onExportLog } = this.handlers
-    this.addButton('Chơi lại', { x, y, width, height }, onRestart)
-    if (onExportLog) this.addButton('Xuất log', { x: x - gap - width, y, width, height }, onExportLog)
+    this.root.add(createButton(this.scene, 'Chơi lại', { x, y, width, height }, onRestart))
+    if (onExportLog) {
+      this.root.add(createButton(this.scene, 'Xuất log', { x: x - gap - width, y, width, height }, onExportLog))
+    }
   }
+}
 
-  private addButton(label: string, area: Rect, onTap: () => void): void {
-    const { x, y, width, height } = area
-    const face = this.scene.add.rectangle(x + width / 2, y + height / 2, width, height, 0x4b5563).setRounded(16)
-    const text = this.scene.add.text(face.x, face.y, label, { ...FONT, fontSize: 32 }).setOrigin(0.5)
-    face.setInteractive()
-    face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, ({ downX, downY }: Phaser.Input.Pointer) => {
-      // A finger that slid here from a car is not a tap on the button.
-      const startedHere = downX >= x && downX <= x + width && downY >= y && downY <= y + height
-      if (startedHere) onTap()
-    })
-    this.root.add([face, text])
-  }
+/** The whole area takes the touch. Returns the objects to add to a view. */
+export function createButton(
+  scene: Phaser.Scene, label: string, area: Rect, onTap: (pointer: Phaser.Input.Pointer) => void,
+): Phaser.GameObjects.GameObject[] {
+  const { x, y, width, height } = area
+  const face = scene.add.rectangle(x + width / 2, y + height / 2, width, height, 0x4b5563).setRounded(16)
+  const text = scene.add.text(face.x, face.y, label, { ...FONT, fontSize: 32 }).setOrigin(0.5)
+  face.setInteractive()
+  face.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, (pointer: Phaser.Input.Pointer) => {
+    // A finger that slid here from a car is not a tap on the button, nor is a touch the system took away.
+    const { downX, downY, wasCanceled } = pointer
+    const startedHere = downX >= x && downX <= x + width && downY >= y && downY <= y + height
+    if (startedHere && !wasCanceled) onTap(pointer)
+  })
+  return [face, text]
 }
 
 /** Dashes start and end at the corners, so the corners stay closed. */
