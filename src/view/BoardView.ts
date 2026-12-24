@@ -10,7 +10,7 @@ const ARROW_ANGLE: Record<Dir, number> = { '>': 0, 'v': Math.PI / 2, '<': Math.P
 /** How much of its cell a car or an obstacle fills. */
 export const BODY_SIZE = 0.84
 const PRESSED_SCALE = 0.86
-const GHOST_ALPHA = 0.4
+const GHOST_ALPHA = 0.6
 
 /** The yard: ground, obstacles and the cars still parked in it. */
 export class BoardView {
@@ -67,7 +67,10 @@ export class BoardView {
     if (carId !== null) this.car(carId)?.setScale(PRESSED_SCALE)
   }
 
-  /** Shows what a tap would do. `state` must be the one drawn now. */
+  /**
+   * Shows what a tap would do. `state` must be the one drawn now.
+   * Cars that would topple are hidden until the preview ends: an outline marks the old cell, a ghost the new one.
+   */
   showPreview(outcome: TapOutcome, state: GameState): void {
     this.clearPreview()
     const car = state.cars.find((c) => c.id === outcome.carId)
@@ -87,16 +90,24 @@ export class BoardView {
     if (outcome.kind !== 'topple') return
 
     const step = forward(car.dir, cell)
+    const size = cell * BODY_SIZE
+    // Added first, so that every outline is below every ghost.
+    const outlines = this.scene.add.graphics().lineStyle(3, 0x9ca3af)
+    this.preview.add(outlines)
     for (const toppled of state.cars.filter((c) => outcome.toppled.includes(c.id))) {
       const spot = cellCenter(this.layout, toppled)
+      outlines.strokeRoundedRect(spot.x - size / 2, spot.y - size / 2, size, size, size * 0.2)
+      this.car(toppled.id)?.setVisible(false)
       const ghost = createCar(this.scene, toppled, spot.x + step.x, spot.y + step.y, cell)
       this.preview.add(ghost.setAlpha(GHOST_ALPHA))
     }
   }
 
   clearPreview(): void {
-    this.preview?.destroy()
+    if (!this.preview) return
+    this.preview.destroy()
     this.preview = null
+    for (const view of this.cars.values()) view.setVisible(true)
   }
 
   private createGround(state: GameState, layout: Layout): Phaser.GameObjects.Graphics {

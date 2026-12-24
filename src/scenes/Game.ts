@@ -7,7 +7,7 @@ import { GameSession } from '../session/GameSession.ts'
 import { animateOutcome } from '../view/animateOutcome.ts'
 import { BoardView } from '../view/BoardView.ts'
 import { HudView } from '../view/HudView.ts'
-import { HOLD_MS, parseStartParams, releaseAction } from '../view/input.ts'
+import { carAtRelease, HOLD_MS, parseStartParams, releaseAction } from '../view/input.ts'
 import { computeLayout } from '../view/layout.ts'
 import type { Layout } from '../view/layout.ts'
 
@@ -89,7 +89,8 @@ export class Game extends Phaser.Scene {
     if (pointer.wasCanceled) return
 
     const heldMs = pointer.upTime - press.downTime
-    const releasedOn = this.board.carAt(pointer.x, pointer.y)
+    const movedCells = Phaser.Math.Distance.Between(pointer.downX, pointer.downY, pointer.x, pointer.y) / this.layout.cell
+    const releasedOn = carAtRelease(press.carId, movedCells, this.board.carAt(pointer.x, pointer.y))
     if (releaseAction({ carId: press.carId, heldMs }, releasedOn) === 'tap') this.tapCar(press.carId)
   }
 

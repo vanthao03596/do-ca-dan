@@ -9,7 +9,18 @@ export function parseStartParams(search: string, levelCount: number): { levelInd
 /** A press this long shows the preview and is no longer a tap. */
 export const HOLD_MS = 300
 
-/** `releasedOn` is the car under the finger when it lifts, or null. */
+/** A finger that moved no more than this, in cells, has not slid off. */
+const SLIDE_LIMIT = 0.2
+
+/**
+ * The car a release counts for. A still finger stays on the car it pressed, even if that car has driven away;
+ * a finger that slid is on whatever car is under it now.
+ */
+export function carAtRelease(pressedId: number, movedCells: number, underFinger: number | null): number | null {
+  return movedCells <= SLIDE_LIMIT ? pressedId : underFinger
+}
+
+/** `releasedOn` comes from `carAtRelease`. */
 export function releaseAction(press: { carId: number; heldMs: number }, releasedOn: number | null): 'tap' | 'none' {
   return press.heldMs < HOLD_MS && releasedOn === press.carId ? 'tap' : 'none'
 }
